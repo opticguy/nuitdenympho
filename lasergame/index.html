@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Laser Musée — Lasergame Evolution</title>
+<meta name="description" content="Labyrinthe laser 2D dans les galeries d'un musée. Chaque porte peut tout changer.">
+<style>
+:root{
+  --bg:#f5f5f7; --surface:#ffffff; --fill:#e8e8ed; --label:#1d1d1f; --label2:#6e6e73; --label3:#86868b;
+  --sep:rgba(0,0,0,.08); --accent:#0071e3; --p2:#ff9500; --danger:#ff3b30; --ok:#34c759;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Inter,system-ui,sans-serif;
+  --spring:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017 19.4%,1.067,1.099 24.3%,1.108 26%,1.098 28.4%,1.019 35.7%,.996 39.8%,.985 44.6%,1.001 58.7%,1);
+  --smooth:cubic-bezier(.32,.72,0,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%;background:var(--bg);color:var(--label);font-family:var(--font);-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px;border-radius:12px}
+canvas#board{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .6s var(--smooth)}
+body.disco canvas#board{animation:hue 3s linear infinite}
+@keyframes hue{to{filter:hue-rotate(360deg)}}
+
+/* ---------- HUD (chrome = glass) ---------- */
+#hud{position:fixed;top:14px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:22px;padding:8px 10px 8px 22px;
+  border-radius:999px;background:rgba(255,255,255,.72);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 8px 30px rgba(0,0,0,.06);z-index:5;opacity:0;pointer-events:none;transition:opacity .3s}
+body.playing #hud{opacity:1;pointer-events:auto}
+.hud-p{display:flex;flex-direction:column;line-height:1.1;min-width:84px}
+.hud-p small{font-size:11px;color:var(--label2);font-weight:500;display:flex;align-items:center;gap:6px}
+.hud-p small i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.hud-p b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#hudTime{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.03em;min-width:78px;text-align:center}
+#hudTime.low{color:var(--danger)}
+.hud-stat{font-size:12px;color:var(--label2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hud-stat b{color:var(--label);font-weight:600}
+.hud-btns{display:flex;gap:2px}
+.icon-btn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--label2);transition:background .2s}
+.icon-btn:hover{background:rgba(0,0,0,.05);color:var(--label)}
+.icon-btn svg{width:18px;height:18px}
+.icon-btn.off{opacity:.4}
+#chips{position:fixed;top:76px;left:50%;translate:-50% 0;display:flex;gap:6px;z-index:5;flex-wrap:wrap;justify-content:center;max-width:90vw}
+.chip{font-size:12px;font-weight:500;padding:5px 10px;border-radius:999px;background:var(--surface);box-shadow:0 0 0 .5px rgba(0,0,0,.08);display:flex;gap:6px;align-items:center;
+  animation:pop .45s var(--spring)}
+.chip em{font-style:normal;color:var(--label3);font-variant-numeric:tabular-nums}
+.chip.bad{color:var(--danger)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+
+/* ---------- Toast ---------- */
+#toasts{position:fixed;bottom:28px;left:50%;translate:-50% 0;display:flex;flex-direction:column-reverse;align-items:center;gap:8px;z-index:8;pointer-events:none}
+.toast{display:flex;align-items:center;gap:12px;padding:12px 20px 12px 14px;border-radius:999px;background:rgba(29,29,31,.86);color:#fff;
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 10px 40px rgba(0,0,0,.18);animation:toastIn .5s var(--spring)}
+.toast .dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;flex:none}
+.toast b{font-weight:600;font-size:15px}
+.toast span{font-size:13px;color:rgba(255,255,255,.6);margin-left:2px}
+.toast.out{animation:toastOut .3s var(--smooth) forwards}
+.toast.big{padding:16px 26px 16px 18px}
+.toast.big b{font-size:19px}
+@keyframes toastIn{from{transform:translateY(24px) scale(.9);opacity:0}}
+@keyframes toastOut{to{transform:translateY(8px) scale(.96);opacity:0}}
+
+/* ---------- Screens / sheets ---------- */
+.screen{position:fixed;inset:0;display:grid;place-items:center;z-index:10;padding:24px;background:rgba(245,245,247,.6);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);opacity:0;pointer-events:none;transition:opacity .35s var(--smooth)}
+.screen.show{opacity:1;pointer-events:auto}
+.sheet{width:min(560px,100%);max-height:calc(100vh - 48px);overflow:auto;background:var(--surface);border-radius:28px;padding:40px;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 30px 80px rgba(0,0,0,.12);transform:scale(.94) translateY(12px);transition:transform .55s var(--spring)}
+.screen.show .sheet{transform:none}
+.sheet.wide{width:min(720px,100%)}
+.eyebrow{font-size:13px;font-weight:600;color:var(--label3);letter-spacing:.01em}
+h1{font-size:56px;line-height:1.02;font-weight:700;letter-spacing:-.035em;margin:10px 0 12px}
+h1 span{color:var(--accent)}
+h2{font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1.1;margin:6px 0 10px}
+h3{font-size:17px;font-weight:600;letter-spacing:-.01em;margin:26px 0 8px}
+.lede{font-size:19px;line-height:1.4;color:var(--label2);letter-spacing:-.01em;margin-bottom:28px}
+label.field{display:block;font-size:13px;font-weight:500;color:var(--label2);margin:18px 0 8px}
+input[type=text]{width:100%;font:inherit;font-size:17px;padding:14px 16px;border-radius:14px;border:0;background:var(--bg);color:var(--label);outline:none;transition:box-shadow .2s}
+input[type=text]:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}
+.seg{display:flex;background:var(--bg);border-radius:12px;padding:3px;gap:2px}
+.seg button{flex:1;padding:9px 6px;border-radius:9px;font-size:14px;font-weight:500;color:var(--label2);transition:background .25s,color .25s,box-shadow .25s;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--label);box-shadow:0 1px 3px rgba(0,0,0,.1),0 0 0 .5px rgba(0,0,0,.04)}
+.seg-hint{font-size:13px;color:var(--label3);margin-top:8px;min-height:18px}
+.actions{display:flex;gap:10px;margin-top:30px;flex-wrap:wrap}
+.btn{min-height:48px;padding:0 24px;border-radius:999px;font-size:17px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .35s var(--spring),background .2s}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:var(--accent);color:#fff;flex:1}
+.btn.primary:hover{background:#0077ed}
+.btn.secondary{background:var(--bg);color:var(--accent)}
+.btn.secondary:hover{background:var(--fill)}
+.links{display:flex;gap:18px;margin-top:22px;font-size:14px;flex-wrap:wrap}
+.links a,.links button{color:var(--accent);text-decoration:none;font-size:14px}
+.links a:hover,.links button:hover{text-decoration:underline}
+.help p,.help li{font-size:15px;line-height:1.5;color:var(--label2)}
+.help ul{padding-left:18px;display:grid;gap:4px}
+.help b{color:var(--label);font-weight:600}
+kbd{font:600 12px var(--font);background:var(--bg);border-radius:6px;padding:2px 7px;box-shadow:inset 0 -1px 0 rgba(0,0,0,.1);color:var(--label)}
+.doorrow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.door-sw{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--sep);border-radius:18px;overflow:hidden;margin:20px 0}
+.stats div{background:var(--surface);padding:16px}
+.stats small{display:block;font-size:12px;color:var(--label3);font-weight:500}
+.stats b{font-size:26px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.secrets{display:flex;flex-wrap:wrap;gap:6px}
+.secrets span{font-size:13px;padding:6px 12px;border-radius:999px;background:var(--bg);color:var(--label)}
+.secrets span.none{color:var(--label3)}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:16px;font-variant-numeric:tabular-nums}
+th{font-size:12px;font-weight:500;color:var(--label3);text-align:left;padding:8px 6px;border-bottom:.5px solid var(--sep)}
+td{padding:11px 6px;border-bottom:.5px solid var(--sep)}
+td:first-child{color:var(--label3);width:32px}
+td.v{font-weight:600;text-align:right}
+th.v{text-align:right}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--bg);color:var(--label2)}
+.empty{padding:40px 0;text-align:center;color:var(--label3)}
+.src{font-size:12px;color:var(--label3);margin-top:12px}
+#live{position:fixed;top:18px;left:18px;z-index:6;display:none;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 0 0 .5px rgba(0,0,0,.08)}
+#live i{width:8px;height:8px;border-radius:50%;background:var(--danger);animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.25}}
+body.spectate #live{display:flex}
+#waiting{position:fixed;inset:0;display:none;place-items:center;text-align:center;color:var(--label2);font-size:19px}
+body.spectate.idle #waiting{display:grid}
+@media (max-width:720px){h1{font-size:40px}.sheet{padding:28px}#hud{gap:12px;padding-left:14px}.hud-stat{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<canvas id="board" aria-label="Plateau du labyrinthe"></canvas>
+
+<div id="hud" role="status">
+  <div class="hud-p" id="hudP1"><small><i style="background:var(--accent)"></i><span>Joueur</span></small><b>0</b></div>
+  <div class="hud-p" id="hudP2" hidden><small><i style="background:var(--p2)"></i><span>Joueur 2</span></small><b>0</b></div>
+  <div id="hudTime">3:00</div>
+  <div class="hud-stat">Portes <b id="hudDoors">0</b></div>
+  <div class="hud-stat">Tirs <b id="hudShots">0</b></div>
+  <div class="hud-btns">
+    <button class="icon-btn" id="btnMusic" title="Musique (M)" aria-label="Musique"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
+    <button class="icon-btn" id="btnHelp" title="Aide (H)" aria-label="Aide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg></button>
+    <button class="icon-btn" id="btnPause" title="Pause (Échap)" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg></button>
+  </div>
+</div>
+<div id="chips"></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="live"><i></i>Vue visiteur · en direct</div>
+<div id="waiting"><div><b style="color:var(--label);font-size:28px;letter-spacing:-.02em">En attente d'une partie…</b><br><br>Lance une partie dans un autre onglet&nbsp;: elle s'affichera ici.</div></div>
+
+<!-- Menu -->
+<section class="screen" id="menu">
+  <div class="sheet">
+    <div class="eyebrow">Nuit de l'Info · Lasergame Evolution</div>
+    <h1>Laser Musée<span>.</span></h1>
+    <p class="lede">La nuit tombe sur les galeries. Trouve la sortie avant l'aube&nbsp;— mais chaque porte peut tout changer.</p>
+    <label class="field" for="pseudo">Pseudo</label>
+    <input type="text" id="pseudo" maxlength="16" placeholder="Ton nom de conservateur" autocomplete="off">
+    <div id="pseudo2Wrap" hidden><label class="field" for="pseudo2">Pseudo joueur 2</label>
+    <input type="text" id="pseudo2" maxlength="16" placeholder="Nom du second visiteur" autocomplete="off"></div>
+    <label class="field">Mode</label>
+    <div class="seg" id="segMode">
+      <button data-v="solo" aria-pressed="true">Solo</button>
+      <button data-v="bots" aria-pressed="false">Gardiens</button>
+      <button data-v="duo" aria-pressed="false">Duo local</button>
+    </div>
+    <div class="seg-hint" id="modeHint"></div>
+    <label class="field">Taille du musée</label>
+    <div class="seg" id="segSize">
+      <button data-v="s" aria-pressed="false">Galerie</button>
+      <button data-v="m" aria-pressed="true">Aile</button>
+      <button data-v="l" aria-pressed="false">Palais</button>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="btnPlay">Jouer</button>
+      <button class="btn secondary" id="btnScores">Classements</button>
+    </div>
+    <div class="links">
+      <button id="btnHow">Comment jouer</button>
+      <a href="?spectate" target="_blank" rel="noopener">Ouvrir la vue visiteur ↗</a>
+      <a href="README.md" target="_blank" rel="noopener">Documentation</a>
+    </div>
+  </div>
+</section>
+
+<!-- Help -->
+<section class="screen" id="help">
+  <div class="sheet wide help">
+    <div class="eyebrow">Comment jouer</div>
+    <h2>Trouve la sortie. Marque des points.</h2>
+    <p>Atteins le cadre noir <b>→</b> avant la fin du chrono. Plus il reste de temps, plus le bonus est gros.</p>
+    <h3>Commandes</h3>
+    <ul>
+      <li><b>Solo</b> — se déplacer <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou les flèches · tirer <kbd>Espace</kbd></li>
+      <li><b>Duo</b> — J1 <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> + <kbd>Espace</kbd> · J2 flèches + <kbd>Entrée</kbd></li>
+      <li><kbd>Échap</kbd> pause · <kbd>M</kbd> musique · <kbd>H</kbd> aide</li>
+    </ul>
+    <h3>Les portes</h3>
+    <p>Chaque porte colorée déclenche un effet quand tu la traverses. Son symbole t'indique l'effet actuel… mais&nbsp;:</p>
+    <ul>
+      <li>les effets <b>changent avec le temps</b> (toutes les 25&nbsp;s) et parfois <b>après ton passage</b>&nbsp;;</li>
+      <li>les portes grises <b>?</b> cachent leur couleur et leur effet&nbsp;;</li>
+      <li>certaines <b>séquences de couleurs</b> déclenchent des combos secrets.</li>
+    </ul>
+    <div class="doorrow" id="legend"></div>
+    <h3>Les murs</h3>
+    <p>Tire sur un mur <b>fissuré</b> pour créer un raccourci (+20). Tirer sur un mur porteur coûte <b>2&nbsp;secondes</b>. Certains murs fragiles ne montrent aucune fissure…</p>
+    <h3>Les gardiens</h3>
+    <p>En mode Gardiens, des robots patrouillent et te tirent dessus (−60). Touche-les pour les neutraliser (+75).</p>
+    <div class="actions"><button class="btn primary" data-close>Compris</button></div>
+  </div>
+</section>
+
+<!-- Leaderboard -->
+<section class="screen" id="scores">
+  <div class="sheet wide">
+    <div class="eyebrow">Classements</div>
+    <h2>Le hall des conservateurs.</h2>
+    <div class="seg" id="segBoard" style="margin-top:18px">
+      <button data-v="score" aria-pressed="true">Score</button>
+      <button data-v="time" aria-pressed="false">Temps</button>
+      <button data-v="doors" aria-pressed="false">Portes</button>
+      <button data-v="keys" aria-pressed="false">Économie</button>
+    </div>
+    <div class="seg-hint" id="boardHint"></div>
+    <div id="boardTable"></div>
+    <div class="src" id="boardSrc"></div>
+    <div class="actions"><button class="btn primary" data-close>Fermer</button></div>
+  </div>
+</section>
+
+<!-- Pause -->
+<section class="screen" id="pause">
+  <div class="sheet">
+    <div class="eyebrow">Pause</div>
+    <h2>Les tableaux attendent.</h2>
+    <div class="actions">
+      <button class="btn primary" id="btnResume">Reprendre</button>
+      <button class="btn secondary" id="btnQuit">Quitter</button>
+    </div>
+  </div>
+</section>
+
+<!-- End -->
+<section class="screen" id="end">
+  <div class="sheet wide">
+    <div class="eyebrow" id="endEyebrow">Fin de partie</div>
+    <h2 id="endTitle">Sortie trouvée.</h2>
+    <p class="lede" id="endLede" style="margin-bottom:0"></p>
+    <div class="stats" id="endStats"></div>
+    <h3 style="margin-top:0">Secrets découverts</h3>
+    <div class="secrets" id="endSecrets"></div>
+    <div class="actions">
+      <button class="btn primary" id="btnAgain">Rejouer</button>
+      <button class="btn secondary" id="btnEndScores">Classements</button>
+      <button class="btn secondary" id="btnMenu">Menu</button>
+    </div>
+  </div>
+</section>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const SPECTATE = new URLSearchParams(location.search).has('spectate');
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ONLINE = location.protocol.startsWith('http');
+
+/* ====================================================================
+   AUDIO — tout est synthétisé en WebAudio : 100 % libre de droits
+   ==================================================================== */
+const Sound = (() => {
+  let ctx, master, music, musicOn = localStorage.getItem('lm-music') !== '0', timer = null, step = 0, fast = false;
+  function init() {
+    if (ctx) { ctx.resume(); return; }
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = .55; master.connect(ctx.destination);
+    music = ctx.createGain(); music.gain.value = .35; music.connect(master);
+  }
+  function tone({ f = 440, f2, type = 'sine', d = .15, v = .2, at = 0, dest }) {
+    if (!ctx) return;
+    const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g); g.connect(dest || master); o.start(t); o.stop(t + d + .03);
+  }
+  function noise(d = .25, v = .2, freq = 1200) {
+    if (!ctx) return;
+    const b = ctx.createBuffer(1, ctx.sampleRate * d, ctx.sampleRate), a = b.getChannelData(0);
+    for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length);
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = v;
+    s.connect(f); f.connect(g); g.connect(master); s.start();
+  }
+  const surprises = [
+    ['Coin-coin !', () => { tone({ f: 620, f2: 420, type: 'square', d: .12, v: .08 }); tone({ f: 600, f2: 380, type: 'square', d: .14, v: .08, at: .16 }); }],
+    ['Boing !', () => tone({ f: 110, f2: 900, type: 'sine', d: .45, v: .3 })],
+    ['Coucou !', () => { tone({ f: 784, d: .22, v: .15, type: 'triangle' }); tone({ f: 622, d: .35, v: .15, type: 'triangle', at: .25 }); }],
+    ['Wah wah wah…', () => [392, 370, 349, 311].forEach((f, i) => tone({ f, f2: f * .97, type: 'sawtooth', d: i === 3 ? .8 : .3, v: .07, at: i * .32 }))],
+    ['Tadaaa !', () => [523, 659, 784, 1047].forEach((f, i) => tone({ f, d: .5, v: .08, type: 'triangle', at: i * .06 }))],
+    ['Chut ! On est dans un musée.', () => noise(.9, .25, 4500)],
+  ];
+  const sfx = {
+    laser: () => tone({ f: 1600, f2: 260, type: 'square', d: .11, v: .035 }),
+    enemy: () => tone({ f: 500, f2: 120, type: 'sawtooth', d: .18, v: .04 }),
+    good: () => { tone({ f: 660, d: .12, v: .12 }); tone({ f: 990, d: .2, v: .1, at: .08 }); },
+    bad: () => tone({ f: 220, f2: 100, type: 'sawtooth', d: .35, v: .06 }),
+    door: () => tone({ f: 520, f2: 820, type: 'triangle', d: .1, v: .08 }),
+    teleport: () => tone({ f: 180, f2: 2400, d: .45, v: .12 }),
+    crumble: () => noise(.3, .3, 900),
+    thud: () => tone({ f: 95, f2: 45, d: .25, v: .35 }),
+    shield: () => tone({ f: 1200, f2: 1800, type: 'triangle', d: .25, v: .08 }),
+    phase: () => [880, 660, 990].forEach((f, i) => tone({ f, d: .25, v: .06, type: 'sine', at: i * .1 })),
+    combo: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ f, d: .25, v: .09, type: 'triangle', at: i * .07 })),
+    win: () => [392, 523, 659, 784, 1047].forEach((f, i) => tone({ f, d: i === 4 ? .9 : .2, v: .11, type: 'triangle', at: i * .12 })),
+    lose: () => [440, 415, 392, 330].forEach((f, i) => tone({ f, d: .4, v: .08, type: 'sine', at: i * .25 })),
+    tick: () => tone({ f: 1800, d: .04, v: .05 }),
+  };
+  // Musique générative : arpège pentatonique doux + basse
+  const scale = [0, 2, 4, 7, 9, 12, 14, 16];
+  const chords = [0, -3, 5, 2];
+  function beat() {
+    if (!ctx || !musicOn) return;
+    const root = 220 * Math.pow(2, chords[Math.floor(step / 16) % 4] / 12);
+    if (step % 2 === 0 || fast) {
+      const n = scale[(step * 3 + (step >> 3)) % scale.length];
+      tone({ f: root * Math.pow(2, n / 12) * 2, d: .5, v: .05, type: 'sine', dest: music });
+    }
+    if (step % 8 === 0) tone({ f: root / 2, d: 1.6, v: .09, type: 'triangle', dest: music });
+    if (fast && step % 2 === 0) noise(.05, .05, 6000);
+    step++;
+  }
+  function startMusic() { stopMusic(); timer = setInterval(beat, fast ? 115 : 190); }
+  function stopMusic() { clearInterval(timer); timer = null; }
+  return {
+    init, sfx, play: k => sfx[k] && sfx[k](),
+    surprise() { const s = surprises[Math.random() * surprises.length | 0]; s[1](); return s[0]; },
+    get musicOn() { return musicOn; },
+    toggleMusic() { musicOn = !musicOn; localStorage.setItem('lm-music', musicOn ? '1' : '0'); musicOn ? startMusic() : stopMusic(); return musicOn; },
+    startMusic() { if (musicOn) startMusic(); }, stopMusic,
+    setFast(v) { fast = v; if (timer) startMusic(); },
+  };
+})();
+
+/* ====================================================================
+   SCORES — serveur Node si dispo (classement partagé), sinon localStorage
+   ==================================================================== */
+const Store = {
+  server: null,
+  async detect() {
+    if (!ONLINE) return this.server = false;
+    try { const r = await fetch('api/scores', { cache: 'no-store' }); this.server = r.ok; } catch { this.server = false; }
+    return this.server;
+  },
+  local() { try { return JSON.parse(localStorage.getItem('lm-scores') || '[]'); } catch { return []; } },
+  async list() {
+    if (this.server === null) await this.detect();
+    if (this.server) { try { return await (await fetch('api/scores', { cache: 'no-store' })).json(); } catch {} }
+    return this.local();
+  },
+  async add(e) {
+    const all = this.local(); all.push(e); localStorage.setItem('lm-scores', JSON.stringify(all.slice(-300)));
+    if (this.server === null) await this.detect();
+    if (this.server) { try { await fetch('api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(e) }); } catch {} }
+  },
+};
+
+/* ====================================================================
+   DONNÉES DU JEU — portes, effets, séquences
+   ==================================================================== */
+const COLORS = {
+  R: { name: 'rouge', c: '#ff3b30' }, B: { name: 'bleue', c: '#007aff' }, G: { name: 'verte', c: '#34c759' },
+  Y: { name: 'jaune', c: '#ffcc00' }, P: { name: 'violette', c: '#af52de' },
+};
+const P_COLORS = ['#0071e3', '#ff9500'];
+const SIZES = { s: { cw: 9, ch: 6, time: 120, doors: 9, bots: 2 }, m: { cw: 13, ch: 8, time: 180, doors: 15, bots: 3 }, l: { cw: 17, ch: 10, time: 240, doors: 22, bots: 4 } };
+const WEAPONS = {
+  normal: { name: 'Laser', cd: .32 }, triple: { name: 'Tir en croix', cd: .4 }, bounce: { name: 'Ricochet', cd: .35 },
+  pierce: { name: 'Perforant', cd: .35 }, rapid: { name: 'Rafale', cd: .1 }, backfire: { name: 'Tir à l\'envers', cd: .3 },
+};
+const ACCESSORIES = { shield: 'Bouclier', boots: 'Bottes de sept lieues', crown: 'Couronne ×2', lantern: 'Lanterne' };
+
+// good: 1 = bénéfique, 0 = piège (bloqué par le bouclier)
+const EFFECTS = {
+  plus:     { icon: '+',  good: 1, label: '+150 points',            run: p => addScore(p, 150) },
+  minus:    { icon: '−',  good: 0, label: '−100 points',            run: p => addScore(p, -100) },
+  invert:   { icon: '⇄',  good: 0, label: 'Commandes inversées',    run: p => buff(p, 'invert', 8) },
+  flip:     { icon: '±',  good: 0, label: 'Points inversés',        run: p => buff(p, 'flip', 12) },
+  sound:    { icon: '♪',  good: 1, label: 'Son surprise',           run: p => { addScore(p, 30); return Sound.surprise(); } },
+  weapon:   { icon: '✦',  good: 1, label: 'Nouveau tir',            run: p => giveWeapon(p) },
+  teleport: { icon: '◎',  good: 1, label: 'Téléportation',          run: p => { teleport(p, randomFloor()); } },
+  gift:     { icon: '★',  good: 1, label: 'Accessoire',             run: p => giveAccessory(p) },
+  drift:    { icon: '≋',  good: 0, label: 'Perte des commandes',    run: p => buff(p, 'drift', 3) },
+  fog:      { icon: '☁',  good: 0, label: 'Brouillard',             run: p => p.acc.lantern ? 'La lanterne perce le brouillard' : buff(p, 'fog', 12) },
+  mirror:   { icon: '◐',  good: 0, label: 'Galerie des glaces',     run: p => { G.mirrorUntil = G.elapsed + 8; } },
+  timeUp:   { icon: '⏱',  good: 1, label: '+10 secondes',           run: () => { G.time += 10; } },
+  timeDown: { icon: '⌛', good: 0, label: '−10 secondes',           run: () => { G.time -= 10; } },
+  swap:     { icon: '⇆',  good: 0, label: 'Échange de place',       run: p => swapPlaces(p), multi: true },
+  slow:     { icon: '◌',  good: 0, label: 'Semelles de plomb',      run: p => buff(p, 'slow', 8) },
+};
+const BUFF_LABELS = { invert: 'Commandes inversées', flip: 'Points inversés', drift: 'Sans contrôle', fog: 'Brouillard', slow: 'Ralenti', boots: 'Bottes', crown: 'Couronne ×2', weapon: '' };
+const BAD_BUFFS = new Set(['invert', 'flip', 'drift', 'fog', 'slow']);
+
+// Séquences secrètes (dernières couleurs de portes traversées, couleur réelle même pour les portes « ? »)
+const SEQUENCES = [
+  { id: 'rgb',    pat: 'RGB',  name: 'Synthèse RVB',      desc: '+300 et laser arc-en-ciel', run: p => { addScore(p, 300); p.rainbow = true; } },
+  { id: 'jack',   pat: 'YYY',  name: 'Jackpot doré',      desc: '+500',                       run: p => addScore(p, 500) },
+  { id: 'portal', pat: 'PRPR', name: 'Passage dérobé',    desc: 'téléporté près de la sortie', run: p => teleport(p, nearExit()) },
+  { id: 'blue',   pat: 'BB',   name: 'Double bleu',       desc: 'bouclier offert',            run: p => giveAccessory(p, 'shield') },
+  { id: 'sunset', pat: 'RYG',  name: 'Coucher de soleil', desc: '+20 secondes',               run: () => { G.time += 20; } },
+  { id: 'calm',   pat: 'GBP',  name: 'Palette apaisée',   desc: 'tous les malus annulés',     run: p => { for (const k of BAD_BUFFS) delete p.buffs[k]; G.mirrorUntil = 0; } },
+];
+
+/* ====================================================================
+   ÉTAT
+   ==================================================================== */
+let G = null;          // partie en cours (ou état reçu en vue visiteur)
+const settings = { mode: localStorage.getItem('lm-mode') || 'solo', size: localStorage.getItem('lm-size') || 'm' };
+const keys = new Set();
+const konami = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA'];
+let konamiPos = 0;
+
+const idx = (x, y) => y * G.W + x;
+const tileAt = (x, y) => (x < 0 || y < 0 || x >= G.W || y >= G.H) ? 1 : G.tiles[idx(x, y)];
+const walkable = (x, y) => tileAt(x, y) === 0;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.random() * a.length | 0];
+
+/* Tuiles : 0 sol · 1 mur porteur · 2 mur fissuré · 3 mur fragile secret (sans fissure) */
+function buildMaze(cw, ch) {
+  const W = cw * 2 + 1, H = ch * 2 + 1, t = new Array(W * H).fill(1), id = (x, y) => y * W + x;
+  const stack = [[1, 1]]; t[id(1, 1)] = 0;
+  while (stack.length) {
+    const [x, y] = stack[stack.length - 1];
+    const nb = [[2, 0], [-2, 0], [0, 2], [0, -2]].map(([dx, dy]) => [x + dx, y + dy, dx, dy])
+      .filter(([nx, ny]) => nx > 0 && ny > 0 && nx < W - 1 && ny < H - 1 && t[id(nx, ny)] === 1);
+    if (!nb.length) { stack.pop(); continue; }
+    const [nx, ny, dx, dy] = pick(nb);
+    t[id(x + dx / 2, y + dy / 2)] = 0; t[id(nx, ny)] = 0; stack.push([nx, ny]);
+  }
+  const seps = [];
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++)
+    if (t[id(x, y)] === 1 && ((x % 2 === 0) !== (y % 2 === 0))) seps.push(id(x, y));
+  shuffle(seps);
+  const loops = Math.floor(seps.length * .07);
+  seps.slice(0, loops).forEach(i => t[i] = 0);
+  seps.slice(loops).forEach(i => { const r = Math.random(); if (r < .22) t[i] = 2; else if (r < .27) t[i] = 3; });
+  return { W, H, tiles: t };
+}
+
+function newGame() {
+  const S = SIZES[settings.size], mode = settings.mode;
+  const m = buildMaze(S.cw, S.ch);
+  G = {
+    ...m, mode, size: settings.size, time: S.time, maxTime: S.time, elapsed: 0, phase: 0, running: true, paused: false, over: false,
+    players: [], bots: [], doors: [], beams: [], parts: [], mirrorUntil: 0, disco: false, ver: 1, secrets: new Set(), lastTick: 0,
+  };
+  const mid = (G.W - 1) / 2 | 0;
+  G.exit = mode === 'duo' ? { x: mid % 2 ? mid : mid + 1, y: G.H - 2 } : { x: G.W - 2, y: G.H - 2 };
+  const names = [($('#pseudo').value.trim() || 'Visiteur'), ($('#pseudo2').value.trim() || 'Visiteur 2')];
+  const starts = mode === 'duo' ? [[1, 1], [G.W - 2, 1]] : [[1, 1]];
+  starts.forEach(([x, y], i) => G.players.push(makePlayer(i, names[i], x, y)));
+
+  // Portes : sur des passages entre deux cellules, loin du départ et de la sortie
+  const cand = [];
+  for (let y = 1; y < G.H - 1; y++) for (let x = 1; x < G.W - 1; x++) {
+    if (G.tiles[idx(x, y)] !== 0 || (x % 2 === 0) === (y % 2 === 0)) continue;
+    if (x + y < 5 || Math.abs(x - G.exit.x) + Math.abs(y - G.exit.y) < 4 || (mode === 'duo' && Math.abs(x - (G.W - 2)) + y < 5)) continue;
+    cand.push([x, y]);
+  }
+  shuffle(cand);
+  const fxPool = Object.keys(EFFECTS).filter(k => !EFFECTS[k].multi || mode !== 'solo');
+  const goodPool = fxPool.filter(k => EFFECTS[k].good), badPool = fxPool.filter(k => !EFFECTS[k].good);
+  const chosen = [];
+  for (const c of cand) { if (chosen.length >= S.doors) break; if (chosen.every(d => Math.abs(d[0] - c[0]) + Math.abs(d[1] - c[1]) > 3)) chosen.push(c); }
+  const colorKeys = Object.keys(COLORS);
+  chosen.forEach(([x, y], i) => {
+    const n = 2 + (Math.random() < .5 ? 1 : 0);
+    const fx = shuffle([pick(goodPool), pick(badPool), ...shuffle(fxPool.slice()).slice(0, n)]).slice(0, n);
+    G.doors.push({ id: i, x, y, color: colorKeys[i % 5], mystery: Math.random() < .28, fx: [...new Set(fx)], off: Math.random() * 3 | 0, gold: false, passes: 0, flipT: 0, icon: '' });
+  });
+  shuffle(G.doors.map(d => d.color)).forEach((c, i) => G.doors[i].color = c);
+
+  if (mode === 'bots') {
+    const far = [];
+    for (let y = 1; y < G.H - 1; y += 2) for (let x = 1; x < G.W - 1; x += 2) if (x + y > G.W / 2) far.push([x, y]);
+    shuffle(far).slice(0, S.bots).forEach(([x, y]) => G.bots.push({ x, y, rx: x, ry: y, sx: x, sy: y, face: [-1, 0], next: 1.5, stun: 0, lastShot: 0, prev: null }));
+  }
+  markVisited(G.players[0]); if (G.players[1]) markVisited(G.players[1]);
+  G.walls = null;
+  updateHUD(true);
+  $('#hudP2').hidden = mode !== 'duo';
+  document.body.classList.add('playing');
+  document.body.classList.remove('disco');
+  hideAllScreens();
+  Sound.init(); Sound.setFast(false); Sound.startMusic();
+  toast('Trouve la sortie', mode === 'bots' ? 'Attention aux gardiens' : 'Bonne visite', '→', '#1d1d1f', true);
+}
+
+function makePlayer(i, name, x, y) {
+  return { i, name, color: P_COLORS[i], x, y, rx: x, ry: y, face: [1, 0], score: 0, doors: 0, shots: 0, hits: 0, keys: 0, breaks: 0,
+    streak: 0, next: 0, lastShot: -9, buffs: {}, acc: {}, weapon: 'normal', seq: '', lastDoors: [], colors: '', mult: 1, rainbow: false,
+    stun: 0, lastAct: 0, statue: false, visited: new Set(), doorCd: {}, held: [], finished: false, timeUsed: 0 };
+}
+
+/* ====================================================================
+   EFFETS
+   ==================================================================== */
+function addScore(p, n) {
+  if (p.buffs.flip > G.elapsed) n = -n;
+  if (n > 0) n *= p.mult * (p.buffs.crown > G.elapsed ? 2 : 1);
+  p.score = Math.round(p.score + n);
+  return n;
+}
+function buff(p, k, s) { p.buffs[k] = G.elapsed + s; }
+function giveWeapon(p) {
+  const w = pick(Object.keys(WEAPONS).filter(k => k !== 'normal' && k !== p.weapon));
+  p.weapon = w; p.buffs.weapon = G.elapsed + 15;
+  return 'Arme : ' + WEAPONS[w].name;
+}
+function giveAccessory(p, k) {
+  k = k || pick(Object.keys(ACCESSORIES));
+  if (k === 'shield' || k === 'lantern') p.acc[k] = true;
+  else buff(p, k, k === 'boots' ? 12 : 15);
+  if (k === 'lantern') delete p.buffs.fog;
+  return ACCESSORIES[k];
+}
+function teleport(p, [x, y]) { p.x = p.rx = x; p.y = p.ry = y; Sound.play('teleport'); burst(x, y, p.color, 18); markVisited(p); }
+function randomFloor() {
+  for (let i = 0; i < 400; i++) { const x = 1 + 2 * (Math.random() * ((G.W - 1) / 2) | 0), y = 1 + 2 * (Math.random() * ((G.H - 1) / 2) | 0); if (walkable(x, y) && !(x === G.exit.x && y === G.exit.y)) return [x, y]; }
+  return [1, 1];
+}
+function nearExit() {
+  const d = bfs(G.exit.x, G.exit.y);
+  let best = [1, 1];
+  for (let y = 1; y < G.H; y += 2) for (let x = 1; x < G.W; x += 2) { const v = d[idx(x, y)]; if (v >= 5 && v <= 8) { best = [x, y]; break; } }
+  return best;
+}
+function swapPlaces(p) {
+  const others = [...G.players.filter(o => o !== p), ...G.bots];
+  if (!others.length) return;
+  const o = pick(others);
+  [p.x, o.x] = [o.x, p.x]; [p.y, o.y] = [o.y, p.y];
+  p.rx = p.x; p.ry = p.y; o.rx = o.x; o.ry = o.y;
+  Sound.play('teleport');
+  return o.name ? 'Échange avec ' + o.name : 'Échange avec un gardien';
+}
+function secret(p, key, name, sub) {
+  const first = !G.secrets.has(key);
+  G.secrets.add(key);
+  Sound.play('combo');
+  toast(name, sub, '✶', '#1d1d1f', true);
+  return first;
+}
+
+function currentFx(d) { return d.fx[(G.phase + d.off) % d.fx.length]; }
+
+function triggerDoor(p, d) {
+  if ((p.doorCd[d.id] || 0) > G.elapsed) return;
+  p.doorCd[d.id] = G.elapsed + 1.2;
+  const k = currentFx(d), e = EFFECTS[k];
+  p.doors++; d.passes++;
+  Sound.play('door');
+  let msg;
+  if (!e.good && p.acc.shield) { p.acc.shield = false; Sound.play('shield'); toast('Bouclier', e.label + ' bloqué', '◇', COLORS[d.color].c); }
+  else {
+    msg = e.run(p);
+    Sound.play(e.good ? 'good' : 'bad');
+    toast(e.label, typeof msg === 'string' ? msg : 'Porte ' + (d.mystery ? 'mystère' : COLORS[d.color].name), e.icon, d.mystery ? '#8e8e93' : COLORS[d.color].c);
+  }
+  if (d.gold) addScore(p, 100);
+  // L'effet de la porte peut changer après le passage
+  if (Math.random() < .45) { d.off++; d.flipT = 1; }
+  // Séquences
+  p.seq = (p.seq + d.color).slice(-6);
+  for (const s of SEQUENCES) if (p.seq.endsWith(s.pat)) { s.run(p); secret(p, s.id, s.name, s.desc); p.seq = ''; break; }
+  // Déjà-vu : même porte 3 fois de suite
+  p.lastDoors = [...p.lastDoors, d.id].slice(-3);
+  if (p.lastDoors.length === 3 && p.lastDoors.every(v => v === d.id) && !d.gold) {
+    d.gold = true; d.mystery = false; addScore(p, 250); secret(p, 'deja', 'Déjà-vu', 'Porte dorée : +100 à chaque passage'); p.lastDoors = [];
+  }
+  // Collectionneur : les 5 couleurs
+  if (!p.colors.includes(d.color)) p.colors += d.color;
+  if (p.colors.length === 5 && p.mult === 1) { p.mult = 2; secret(p, 'collect', 'Collectionneur', 'Les 5 couleurs : points ×2 jusqu\'à la fin'); }
+}
+
+/* ====================================================================
+   TIRS
+   ==================================================================== */
+function shoot(p) {
+  const w = p.buffs.weapon > G.elapsed ? p.weapon : 'normal';
+  if (G.elapsed - p.lastShot < WEAPONS[w].cd || p.stun > G.elapsed) return;
+  p.lastShot = G.elapsed; p.shots++; act(p);
+  Sound.play('laser');
+  const [fx, fy] = p.face;
+  const dirs = w === 'triple' ? [[fx, fy], [fy, fx], [-fy, -fx]] : w === 'backfire' ? [[-fx, -fy]] : [[fx, fy]];
+  dirs.forEach((d, i) => fireBeam(p, p.x, p.y, d[0], d[1], { bounce: w === 'bounce' ? 3 : 0, pierce: w === 'pierce' ? 3 : 0, main: i === 0 && w !== 'backfire' }));
+}
+
+function fireBeam(owner, x, y, dx, dy, o = {}) {
+  let cx = x, cy = y, bounce = o.bounce || 0, pierce = o.pierce || 0;
+  const pts = [[x, y]], isBot = !owner.name;
+  for (let i = 0; i < 80; i++) {
+    cx += dx; cy += dy;
+    if (!isBot) {
+      const b = G.bots.find(b => b.x === cx && b.y === cy && b.stun <= G.elapsed);
+      if (b) { b.stun = G.elapsed + 6; owner.hits++; addScore(owner, 75); burst(cx, cy, '#1d1d1f', 14); Sound.play('crumble'); pts.push([cx, cy]); break; }
+      const o2 = G.players.find(q => q !== owner && q.x === cx && q.y === cy);
+      if (o2) { hitPlayer(o2, owner); owner.hits++; addScore(owner, 50); pts.push([cx, cy]); break; }
+    } else {
+      const q = G.players.find(q => q.x === cx && q.y === cy && !q.finished);
+      if (q) { hitPlayer(q); pts.push([cx, cy]); break; }
+    }
+    const t = tileAt(cx, cy);
+    if (t === 0) continue;
+    const edge = cx <= 0 || cy <= 0 || cx >= G.W - 1 || cy >= G.H - 1;
+    if ((t === 2 || t === 3) && !isBot && !edge) {
+      G.tiles[idx(cx, cy)] = 0; G.ver++;
+      burst(cx, cy, '#ffffff', 16); Sound.play('crumble');
+      owner.breaks++; owner.streak++; addScore(owner, 20);
+      if (t === 3 && !G.secrets.has('hidden')) secret(owner, 'hidden', 'Mur secret', 'Il n\'avait pas de fissure…');
+      if (owner.streak === 5) { owner.weapon = 'pierce'; owner.buffs.weapon = G.elapsed + 20; secret(owner, 'demo', 'Démolisseur', '5 murs d\'affilée : tir perforant'); }
+      if (pierce > 0) { pierce--; continue; }
+      pts.push([cx, cy]); break;
+    }
+    // mur porteur
+    if (bounce > 0) {
+      bounce--; pts.push([cx - dx * .5, cy - dy * .5]);
+      cx -= dx; cy -= dy;
+      const turns = [[dy, dx], [-dy, -dx]].filter(([a, b]) => walkable(cx + a, cy + b));
+      [dx, dy] = turns.length ? pick(turns) : [-dx, -dy];
+      continue;
+    }
+    if (o.main && !isBot) {
+      owner.streak = 0; G.time -= 2; Sound.play('thud');
+      toast('Mur porteur', '−2 secondes', '⌛', '#8e8e93');
+      G.shake = .25;
+    }
+    pts.push([cx - dx * .5, cy - dy * .5]);
+    break;
+  }
+  G.beams.push({ pts, color: isBot ? '#ff3b30' : owner.color, rainbow: !isBot && owner.rainbow, life: 1 });
+}
+
+function hitPlayer(q, by) {
+  if (q.acc.shield) { q.acc.shield = false; Sound.play('shield'); toast('Bouclier', 'Tir bloqué', '◇', q.color); return; }
+  q.stun = G.elapsed + (by ? 1.2 : .8);
+  q.score -= by ? 40 : 60;
+  burst(q.x, q.y, q.color, 12); Sound.play('bad');
+  G.shake = .2;
+}
+
+/* ====================================================================
+   MOUVEMENT
+   ==================================================================== */
+function act(p) { p.lastAct = G.elapsed; }
+function markVisited(p) { const k = idx(p.x, p.y); if (!p.visited.has(k)) { p.visited.add(k); return true; } return false; }
+
+function step(p, dx, dy) {
+  if (p.buffs.invert > G.elapsed) { dx = -dx; dy = -dy; }
+  p.face = [dx, dy];
+  const nx = p.x + dx, ny = p.y + dy;
+  if (!walkable(nx, ny)) return;
+  p.x = nx; p.y = ny;
+  if (markVisited(p)) addScore(p, 2);
+  const d = G.doors.find(d => d.x === nx && d.y === ny);
+  if (d) triggerDoor(p, d);
+  if (nx === G.exit.x && ny === G.exit.y) finish(p);
+}
+
+function updatePlayer(p, dt) {
+  if (p.finished) return;
+  p.rx += (p.x - p.rx) * Math.min(1, dt * 20); p.ry += (p.y - p.ry) * Math.min(1, dt * 20);
+  if (p.stun > G.elapsed || G.elapsed < p.next) return;
+  const speed = p.buffs.boots > G.elapsed ? .075 : p.buffs.slow > G.elapsed ? .22 : .115;
+  if (p.buffs.drift > G.elapsed) {
+    const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => walkable(p.x + a, p.y + b));
+    if (opts.length) { const [a, b] = pick(opts); p.face = [a, b]; p.x += a; p.y += b; markVisited(p); const d = G.doors.find(d => d.x === p.x && d.y === p.y); if (d) triggerDoor(p, d); if (p.x === G.exit.x && p.y === G.exit.y) finish(p); }
+    p.next = G.elapsed + .17; return;
+  }
+  const code = p.held[p.held.length - 1];
+  if (!code) return;
+  const dir = dirFor(p.i, code);
+  if (!dir) return;
+  step(p, dir[0], dir[1]); act(p);
+  p.next = G.elapsed + speed;
+}
+
+const MAP_ZQSD = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
+const MAP_ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+function ownerOf(code) {
+  if (G.mode !== 'duo') return (MAP_ZQSD[code] || MAP_ARROWS[code] || code === 'Space' || code === 'Enter') ? 0 : -1;
+  if (MAP_ZQSD[code] || code === 'Space') return 0;
+  if (MAP_ARROWS[code] || code === 'Enter' || code === 'ShiftRight') return 1;
+  return -1;
+}
+function dirFor(i, code) { return MAP_ZQSD[code] || MAP_ARROWS[code]; }
+
+/* ====================================================================
+   GARDIENS (bots)
+   ==================================================================== */
+function bfs(sx, sy) {
+  const d = new Int16Array(G.W * G.H).fill(-1), q = [idx(sx, sy)]; d[q[0]] = 0;
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h], x = c % G.W, y = c / G.W | 0;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = idx(x + a, y + b); if (walkable(x + a, y + b) && d[n] < 0) { d[n] = d[c] + 1; q.push(n); } }
+  }
+  return d;
+}
+function lineClear(ax, ay, bx, by) {
+  if (ax !== bx && ay !== by) return false;
+  const dx = Math.sign(bx - ax), dy = Math.sign(by - ay);
+  for (let x = ax + dx, y = ay + dy; x !== bx || y !== by; x += dx, y += dy) if (!walkable(x, y)) return false;
+  return true;
+}
+function updateBot(b, dt) {
+  b.rx += (b.x - b.rx) * Math.min(1, dt * 12); b.ry += (b.y - b.ry) * Math.min(1, dt * 12);
+  if (b.stun > G.elapsed) return;
+  if (b.stun && b.stun <= G.elapsed && b.stun > 0) { b.stun = 0; b.x = b.rx = b.sx; b.y = b.ry = b.sy; }
+  const targets = G.players.filter(p => !p.finished && !p.statue);
+  // tir
+  for (const p of targets) {
+    const dist = Math.abs(p.x - b.x) + Math.abs(p.y - b.y);
+    if (dist <= 9 && dist > 0 && lineClear(b.x, b.y, p.x, p.y) && G.elapsed - b.lastShot > 1.7) {
+      b.face = [Math.sign(p.x - b.x), Math.sign(p.y - b.y)]; b.lastShot = G.elapsed;
+      fireBeam(b, b.x, b.y, b.face[0], b.face[1]); Sound.play('enemy'); return;
+    }
+  }
+  if (G.elapsed < b.next) return;
+  b.next = G.elapsed + (G.disco ? .3 : .42);
+  let best = null;
+  if (targets.length) {
+    const d = bfs(b.x, b.y);
+    const tgt = targets.map(p => ({ p, v: d[idx(p.x, p.y)] })).filter(o => o.v > 0 && o.v < 16).sort((a, c) => a.v - c.v)[0];
+    if (tgt) {
+      // remonte le chemin depuis la cible
+      const back = bfs(tgt.p.x, tgt.p.y);
+      const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, c]) => walkable(b.x + a, b.y + c));
+      best = opts.sort((u, v) => back[idx(b.x + u[0], b.y + u[1])] - back[idx(b.x + v[0], b.y + v[1])])[0];
+    }
+  }
+  if (!best) {
+    const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, c]) => walkable(b.x + a, b.y + c));
+    const fwd = opts.filter(([a, c]) => !(a === -b.face[0] && c === -b.face[1]));
+    best = pick(fwd.length ? fwd : opts);
+  }
+  if (best) { b.face = best; b.x += best[0]; b.y += best[1]; }
+}
+
+/* ====================================================================
+   BOUCLE
+   ==================================================================== */
+function update(dt) {
+  if (!G || !G.running || G.paused || G.over) return;
+  G.elapsed += dt; G.time -= dt;
+  const ph = Math.floor(G.elapsed / 25);
+  if (ph !== G.phase) { G.phase = ph; G.doors.forEach(d => d.flipT = 1); Sound.play('phase'); toast('Les portes ont changé', 'De nouveaux effets se cachent derrière', '↻', '#1d1d1f'); }
+  for (const d of G.doors) { d.icon = d.mystery ? '?' : EFFECTS[currentFx(d)].icon; d.flipT = Math.max(0, d.flipT - dt * 2.5); }
+  for (const p of G.players) {
+    updatePlayer(p, dt);
+    for (const [k, v] of Object.entries(p.buffs)) if (v <= G.elapsed) { delete p.buffs[k]; if (k === 'weapon') p.weapon = 'normal'; }
+    const still = G.elapsed - p.lastAct;
+    if (!p.statue && still > 8 && G.elapsed > 9) { p.statue = true; if (!p.statueDone) { p.statueDone = true; addScore(p, 150); secret(p, 'statue', 'Statue vivante', 'Les gardiens t\'ont pris pour une œuvre'); } }
+    if (p.statue && still < .1) p.statue = false;
+  }
+  for (const b of G.bots) {
+    updateBot(b, dt);
+    for (const p of G.players) if (b.stun <= G.elapsed && p.x === b.x && p.y === b.y && p.stun <= G.elapsed && !p.finished) hitPlayer(p);
+  }
+  G.beams.forEach(b => b.life -= dt * 4); G.beams = G.beams.filter(b => b.life > 0);
+  G.parts.forEach(q => { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 9 * dt; q.life -= dt * 1.6; }); G.parts = G.parts.filter(q => q.life > 0);
+  if (G.shake) G.shake = Math.max(0, G.shake - dt);
+  if (G.time <= 10 && Math.ceil(G.time) !== G.lastTick && G.time > 0) { G.lastTick = Math.ceil(G.time); Sound.play('tick'); }
+  if (G.time <= 0) { G.time = 0; endGame(null); }
+  updateHUD();
+}
+
+function finish(p) {
+  if (G.over) return;
+  p.finished = true; p.timeUsed = G.elapsed;
+  const bonus = 1000 + Math.round(G.time) * 10;
+  p.score += bonus * p.mult;
+  Sound.play('win');
+  endGame(p);
+}
+
+function endGame(winner) {
+  if (G.over) return;
+  G.over = true; G.running = false; G.winner = winner ? winner.i : -1;
+  if (!winner) Sound.play('lose');
+  Sound.stopMusic();
+  publish(true);
+  const entries = G.players.map(p => ({
+    name: p.name, mode: G.mode, size: G.size, score: p.score, doors: p.doors, shots: p.shots, keys: p.keys,
+    breaks: p.breaks, exited: p.finished, time: p.finished ? +p.timeUsed.toFixed(1) : null, secrets: G.secrets.size, date: Date.now(),
+  }));
+  entries.forEach(e => Store.add(e));
+  setTimeout(() => showEnd(winner), 650);
+}
+
+function showEnd(winner) {
+  const p = winner || G.players.slice().sort((a, b) => b.score - a.score)[0];
+  $('#endEyebrow').textContent = G.mode === 'duo' ? (winner ? winner.name + ' remporte la partie' : 'Égalité… avec le temps') : 'Fin de visite';
+  $('#endTitle').textContent = winner ? 'Sortie trouvée.' : 'Le musée ferme ses portes.';
+  $('#endLede').textContent = winner ? `${fmt(p.timeUsed)} pour traverser ${G.size === 's' ? 'la galerie' : G.size === 'm' ? 'l\'aile' : 'le palais'}. Bonus de temps inclus.` : 'Le chrono est tombé à zéro avant la sortie. Retente ta chance.';
+  const acc = p.shots ? Math.round((p.breaks + p.hits) / p.shots * 100) + ' %' : '—';
+  const rows = [['Score', p.score], ['Temps', p.finished ? fmt(p.timeUsed) : '—'], ['Portes', p.doors], ['Tirs', p.shots], ['Précision', acc], ['Actions', p.keys]];
+  if (G.mode === 'duo') { const o = G.players.find(q => q !== p); rows.push(['Score de ' + o.name, o.score]); rows.splice(5, 1); }
+  $('#endStats').innerHTML = rows.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(String(v))}</b></div>`).join('');
+  const all = [...SEQUENCES.map(s => [s.id, s.name]), ['deja', 'Déjà-vu'], ['collect', 'Collectionneur'], ['hidden', 'Mur secret'], ['demo', 'Démolisseur'], ['statue', 'Statue vivante'], ['disco', 'Nuit disco']];
+  const found = all.filter(([id]) => G.secrets.has(id));
+  $('#endSecrets').innerHTML = (found.length ? found.map(([, n]) => `<span>${esc(n)}</span>`).join('') : '<span class="none">Aucun cette fois</span>') + `<span class="none">${found.length} / ${all.length}</span>`;
+  show('#end');
+  document.body.classList.remove('playing');
+  $('#chips').innerHTML = '';
+}
+
+/* ====================================================================
+   RENDU
+   ==================================================================== */
+const cv = $('#board'), cx = cv.getContext('2d');
+let DPR = 1, L = { T: 20, ox: 0, oy: 0 };
+function resize() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  cv.width = innerWidth * DPR; cv.height = innerHeight * DPR;
+  if (G) G.walls = null;
+}
+addEventListener('resize', resize); resize();
+
+function layout() {
+  const top = 112, side = 32, bottom = 96;
+  const T = Math.floor(Math.min((innerWidth - side * 2) / G.W, (innerHeight - top - bottom) / G.H));
+  L = { T: Math.max(8, T), ox: Math.round((innerWidth - T * G.W) / 2), oy: Math.round(top + (innerHeight - top - bottom - T * G.H) / 2) };
+}
+
+function renderWalls() {
+  const T = L.T, c = document.createElement('canvas');
+  c.width = (G.W * T + 40) * DPR; c.height = (G.H * T + 40) * DPR;
+  const g = c.getContext('2d'); g.scale(DPR, DPR); g.translate(20, 20);
+  const r = T * .16;
+  g.shadowColor = 'rgba(0,0,0,.10)'; g.shadowBlur = T * .35; g.shadowOffsetY = T * .12;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  for (let y = 0; y < G.H; y++) for (let x = 0; x < G.W; x++) if (G.tiles[idx(x, y)]) g.roundRect(x * T - .5, y * T - .5, T + 1, T + 1, r * .4);
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = Math.max(1, T * .05); g.lineCap = 'round';
+  for (let y = 0; y < G.H; y++) for (let x = 0; x < G.W; x++) if (G.tiles[idx(x, y)] === 2) {
+    const X = x * T, Y = y * T, s = ((x * 7 + y * 13) % 5) / 10;
+    g.beginPath(); g.moveTo(X + T * (.25 + s * .3), Y + T * .15); g.lineTo(X + T * .5, Y + T * .45); g.lineTo(X + T * (.35 + s * .2), Y + T * .62); g.lineTo(X + T * .6, Y + T * .88); g.stroke();
+  }
+  G.walls = c; G.wallsVer = G.ver; G.wallsT = T;
+}
+
+function burst(x, y, color, n) {
+  if (REDUCED) n = Math.min(n, 4);
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = 1.5 + Math.random() * 3; G.parts.push({ x: x + .5, y: y + .5, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, life: 1, color, s: .08 + Math.random() * .1 }); }
+}
+
+function rr(x, y, w, h, r) { cx.beginPath(); cx.roundRect(x, y, w, h, r); }
+
+const FONT = getComputedStyle(document.body).fontFamily;
+function render(now) {
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillStyle = '#f5f5f7'; cx.fillRect(0, 0, innerWidth, innerHeight);
+  if (!G || !G.tiles) return;
+  layout();
+  const T = L.T, t = now / 1000;
+  if (!G.walls || G.wallsVer !== G.ver || G.wallsT !== T) renderWalls();
+  cx.save();
+  let sx = 0, sy = 0;
+  if (G.shake && !REDUCED) { sx = (Math.random() - .5) * 6 * G.shake * 4; sy = (Math.random() - .5) * 6 * G.shake * 4; }
+  cx.translate(L.ox + sx, L.oy + sy);
+  if (G.mirrorUntil > G.elapsed) { cx.translate(G.W * T, 0); cx.scale(-1, 1); }
+
+  // sol
+  cx.fillStyle = '#e8e8ed'; rr(0, 0, G.W * T, G.H * T, T * .4); cx.fill();
+  // traces de passage
+  for (const p of G.players) {
+    cx.fillStyle = p.color + '14';
+    if (p.visited) for (const k of p.visited) { const x = k % G.W, y = k / G.W | 0; cx.fillRect(x * T, y * T, T, T); }
+  }
+  // sortie
+  const ex = G.exit.x * T, ey = G.exit.y * T, pulse = REDUCED ? 0 : (Math.sin(t * 3) + 1) / 2;
+  cx.strokeStyle = 'rgba(29,29,31,' + (.25 - pulse * .2) + ')'; cx.lineWidth = 2;
+  rr(ex + T * (.02 - pulse * .12), ey + T * (.02 - pulse * .12), T * (.96 + pulse * .24), T * (.96 + pulse * .24), T * .3); cx.stroke();
+  cx.fillStyle = '#1d1d1f'; rr(ex + T * .1, ey + T * .1, T * .8, T * .8, T * .22); cx.fill();
+  cx.fillStyle = '#fff'; cx.font = `600 ${T * .5}px ${FONT}`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillText('→', ex + T / 2, ey + T / 2 + T * .02);
+
+  // murs
+  cx.drawImage(G.walls, -20, -20, G.walls.width / DPR, G.walls.height / DPR);
+
+  // portes
+  for (const d of G.doors) {
+    const X = d.x * T, Y = d.y * T, vert = tileAt(d.x - 1, d.y) !== 0; // passage vertical si murs à gauche/droite
+    const s = 1 - Math.sin(d.flipT * Math.PI) * .5;
+    const col = d.gold ? '#c9a227' : d.mystery ? '#8e8e93' : COLORS[d.color].c;
+    cx.save(); cx.translate(X + T / 2, Y + T / 2); cx.scale(vert ? 1 : s, vert ? s : 1);
+    cx.fillStyle = col; rr(-T * .4, -T * .4, T * .8, T * .8, T * .2); cx.fill();
+    cx.fillStyle = 'rgba(255,255,255,.95)'; cx.font = `700 ${T * .44}px ${FONT}`;
+    cx.fillText(d.icon || '?', 0, T * .03);
+    cx.restore();
+  }
+
+  // gardiens
+  for (const b of G.bots) {
+    const X = b.rx * T + T / 2, Y = b.ry * T + T / 2;
+    cx.globalAlpha = b.stun > G.elapsed ? .25 : 1;
+    cx.fillStyle = '#1d1d1f'; rr(X - T * .34, Y - T * .34, T * .68, T * .68, T * .2); cx.fill();
+    cx.fillStyle = '#ff3b30'; cx.beginPath(); cx.arc(X + b.face[0] * T * .16, Y + b.face[1] * T * .16, T * .09, 0, 7); cx.fill();
+    cx.globalAlpha = 1;
+  }
+
+  // joueurs
+  for (const p of G.players) {
+    if (p.finished && !G.over) continue;
+    const X = p.rx * T + T / 2, Y = p.ry * T + T / 2, R = T * .32;
+    cx.globalAlpha = p.stun > G.elapsed ? .5 + Math.sin(t * 30) * .3 : 1;
+    if (p.acc.shield) { cx.strokeStyle = p.color + '66'; cx.lineWidth = 2; cx.beginPath(); cx.arc(X, Y, R + T * .13 + Math.sin(t * 4) * 1.5, 0, 7); cx.stroke(); }
+    cx.shadowColor = 'rgba(0,0,0,.2)'; cx.shadowBlur = T * .25; cx.shadowOffsetY = T * .06;
+    cx.fillStyle = p.statue ? '#c7c7cc' : p.color; cx.beginPath(); cx.arc(X, Y, R, 0, 7); cx.fill();
+    cx.shadowColor = 'transparent';
+    cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(X + p.face[0] * R * .5, Y + p.face[1] * R * .5, R * .28, 0, 7); cx.fill();
+    if (p.buffs && p.buffs.crown > G.elapsed) {
+      cx.fillStyle = '#c9a227'; cx.beginPath();
+      cx.moveTo(X - R * .7, Y - R * .9); cx.lineTo(X - R * .7, Y - R * 1.5); cx.lineTo(X - R * .35, Y - R * 1.2); cx.lineTo(X, Y - R * 1.6); cx.lineTo(X + R * .35, Y - R * 1.2); cx.lineTo(X + R * .7, Y - R * 1.5); cx.lineTo(X + R * .7, Y - R * .9); cx.fill();
+    }
+    if (p.buffs && p.buffs.boots > G.elapsed && !REDUCED) { cx.strokeStyle = p.color + '55'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(X - p.face[0] * R * 1.3, Y - p.face[1] * R * 1.3); cx.lineTo(X - p.face[0] * R * 2.2, Y - p.face[1] * R * 2.2); cx.stroke(); }
+    cx.globalAlpha = 1;
+    if (G.mode === 'duo' || SPECTATE) { cx.fillStyle = '#1d1d1f'; cx.font = `600 ${Math.max(10, T * .32)}px ${FONT}`; cx.fillText(p.name, X, Y - R - T * .3); }
+  }
+
+  // lasers
+  cx.lineCap = 'round'; cx.lineJoin = 'round';
+  for (const b of G.beams) {
+    cx.globalAlpha = Math.max(0, b.life);
+    cx.strokeStyle = b.rainbow ? `hsl(${(t * 400) % 360} 90% 55%)` : b.color;
+    cx.lineWidth = T * .14 * (.5 + b.life * .5);
+    cx.beginPath(); b.pts.forEach(([x, y], i) => cx[i ? 'lineTo' : 'moveTo'](x * T + T / 2, y * T + T / 2)); cx.stroke();
+    cx.strokeStyle = '#fff'; cx.lineWidth = T * .04; cx.stroke();
+  }
+  cx.globalAlpha = 1;
+  // particules
+  for (const q of G.parts) { cx.globalAlpha = Math.max(0, q.life); cx.fillStyle = q.color; cx.fillRect(q.x * T - q.s * T / 2, q.y * T - q.s * T / 2, q.s * T, q.s * T); if (q.color === '#ffffff') { cx.strokeStyle = 'rgba(0,0,0,.1)'; cx.strokeRect(q.x * T - q.s * T / 2, q.y * T - q.s * T / 2, q.s * T, q.s * T); } }
+  cx.globalAlpha = 1;
+
+  // brouillard (blanc, comme une galerie fermée)
+  const fogged = G.players.filter(p => p.buffs && p.buffs.fog > G.elapsed);
+  if (fogged.length) {
+    cx.save();
+    cx.beginPath(); cx.rect(-T, -T, G.W * T + 2 * T, G.H * T + 2 * T);
+    for (const p of G.players) { cx.moveTo(p.rx * T + T / 2 + T * 3, p.ry * T + T / 2); cx.arc(p.rx * T + T / 2, p.ry * T + T / 2, T * 3, 0, Math.PI * 2, true); }
+    cx.fillStyle = 'rgba(245,245,247,.96)'; cx.fill('evenodd');
+    cx.restore();
+  }
+  cx.restore();
+}
+
+/* ====================================================================
+   HUD / UI
+   ==================================================================== */
+const fmt = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + String(r).padStart(2, '0'); };
+const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let chipKey = '';
+function updateHUD(force) {
+  if (!G) return;
+  const [p1, p2] = G.players;
+  $('#hudP1 span').textContent = p1.name; $('#hudP1 b').textContent = p1.score;
+  if (p2) { $('#hudP2 span').textContent = p2.name; $('#hudP2 b').textContent = p2.score; }
+  const tm = $('#hudTime'); tm.textContent = fmt(Math.ceil(G.time)); tm.classList.toggle('low', G.time <= 15);
+  $('#hudDoors').textContent = G.players.reduce((a, p) => a + p.doors, 0);
+  $('#hudShots').textContent = G.players.reduce((a, p) => a + p.shots, 0);
+  // chips d'effets actifs (reconstruits seulement si la liste change)
+  const list = [];
+  for (const p of G.players) {
+    const who = G.mode === 'duo' ? p.name + ' · ' : '';
+    for (const [k, v] of Object.entries(p.buffs)) {
+      const label = k === 'weapon' ? WEAPONS[p.weapon].name : BUFF_LABELS[k];
+      if (label) list.push({ id: p.i + k, txt: who + label, left: Math.ceil(v - G.elapsed), bad: BAD_BUFFS.has(k) });
+    }
+    if (p.acc.shield) list.push({ id: p.i + 'sh', txt: who + 'Bouclier', left: '' });
+    if (p.acc.lantern) list.push({ id: p.i + 'la', txt: who + 'Lanterne', left: '' });
+    if (p.mult > 1) list.push({ id: p.i + 'mu', txt: who + 'Points ×' + p.mult, left: '' });
+  }
+  if (G.mirrorUntil > G.elapsed) list.push({ id: 'mir', txt: 'Galerie des glaces', left: Math.ceil(G.mirrorUntil - G.elapsed), bad: true });
+  const key = list.map(l => l.id).join();
+  if (key !== chipKey || force) { chipKey = key; $('#chips').innerHTML = list.map(l => `<div class="chip ${l.bad ? 'bad' : ''}" data-id="${l.id}">${esc(l.txt)} <em>${l.left ? l.left + ' s' : ''}</em></div>`).join(''); }
+  else list.forEach(l => { const e = document.querySelector(`[data-id="${l.id}"] em`); if (e) e.textContent = l.left ? l.left + ' s' : ''; });
+}
+
+function toast(title, sub, icon, color, big) {
+  if (SPECTATE) return;
+  const box = $('#toasts');
+  const el = document.createElement('div');
+  el.className = 'toast' + (big ? ' big' : '');
+  el.innerHTML = `<div class="dot" style="background:${color}">${esc(icon || '')}</div><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`;
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, big ? 2600 : 1800);
+}
+
+function show(sel) { hideAllScreens(); $(sel).classList.add('show'); $(sel).inert = false; const f = $(sel).querySelector('input,button.primary'); if (f) setTimeout(() => f.focus(), 50); }
+function hideAllScreens() { document.querySelectorAll('.screen').forEach(s => { s.classList.remove('show'); s.inert = true; }); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }
+let returnTo = '#menu';
+function openOverlay(sel) {
+  returnTo = document.querySelector('.screen.show') ? '#' + document.querySelector('.screen.show').id : null;
+  if (G && G.running && !G.over) G.paused = true;
+  show(sel);
+}
+function closeOverlay() {
+  hideAllScreens();
+  if (returnTo && returnTo !== '#help' && returnTo !== '#scores') show(returnTo);
+  else if (G && G.running && !G.over) { G.paused = false; }
+  else show('#menu');
+}
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeOverlay);
+
+function setupSeg(id, key, onChange) {
+  const seg = $(id);
+  seg.querySelectorAll('button').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.v === (key ? settings[key] : seg.dataset.v || 'score'));
+    b.onclick = () => { seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); if (key) { settings[key] = b.dataset.v; localStorage.setItem('lm-' + key, b.dataset.v); } onChange && onChange(b.dataset.v); };
+  });
+}
+const MODE_HINTS = { solo: 'Toi, le chrono et les portes.', bots: 'Des gardiens patrouillent et tirent à vue.', duo: 'Deux joueurs sur le même clavier : le premier sorti gagne.' };
+setupSeg('#segMode', 'mode', v => { $('#modeHint').textContent = MODE_HINTS[v]; $('#pseudo2Wrap').hidden = v !== 'duo'; });
+setupSeg('#segSize', 'size');
+$('#modeHint').textContent = MODE_HINTS[settings.mode]; $('#pseudo2Wrap').hidden = settings.mode !== 'duo';
+$('#pseudo').value = localStorage.getItem('lm-name') || '';
+$('#pseudo2').value = localStorage.getItem('lm-name2') || '';
+
+// Classements
+let board = 'score';
+const BOARD_HINT = { score: 'Meilleurs scores, toutes parties confondues.', time: 'Sorties les plus rapides (parties gagnées).', doors: 'Le plus de portes franchies en une partie.', keys: 'Sorties avec le moins d\'actions clavier.' };
+const MODE_TAG = { solo: 'Solo', bots: 'Gardiens', duo: 'Duo' };
+async function renderBoard() {
+  $('#boardHint').textContent = BOARD_HINT[board];
+  let rows = await Store.list();
+  const cfg = {
+    score: { f: r => true, s: (a, b) => b.score - a.score, v: r => r.score, h: 'Score' },
+    time: { f: r => r.exited, s: (a, b) => a.time - b.time, v: r => fmt(r.time) + '.' + String(Math.round((r.time % 1) * 10)), h: 'Temps' },
+    doors: { f: r => true, s: (a, b) => b.doors - a.doors, v: r => r.doors, h: 'Portes' },
+    keys: { f: r => r.exited, s: (a, b) => a.keys - b.keys, v: r => r.keys, h: 'Actions' },
+  }[board];
+  rows = rows.filter(cfg.f).sort(cfg.s).slice(0, 10);
+  $('#boardTable').innerHTML = rows.length ? `<table><tr><th>#</th><th>Pseudo</th><th>Mode</th><th class="v">${cfg.h}</th></tr>${rows.map((r, i) =>
+    `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td><span class="tag">${MODE_TAG[r.mode] || ''} · ${({ s: 'Galerie', m: 'Aile', l: 'Palais' })[r.size] || ''}</span></td><td class="v">${esc(String(cfg.v(r)))}</td></tr>`).join('')}</table>`
+    : '<div class="empty">Aucune partie pour l\'instant. Sois le premier.</div>';
+  $('#boardSrc').textContent = Store.server ? 'Classement partagé du serveur.' : 'Classement local à ce navigateur (lance server.js pour un classement partagé).';
+}
+setupSeg('#segBoard', null, v => { board = v; renderBoard(); });
+function openScores() { openOverlay('#scores'); renderBoard(); }
+
+// Légende des portes dans l'aide
+$('#legend').innerHTML = Object.values(EFFECTS).map(e => `<div class="door-sw" title="${esc(e.label)}" style="background:${e.good ? '#34c759' : '#ff3b30'}">${e.icon}</div>`).join('') +
+  `<div class="door-sw" style="background:#8e8e93" title="Porte mystère">?</div>`;
+$('#legend').insertAdjacentHTML('afterend', `<p style="font-size:13px">${Object.values(EFFECTS).map(e => `<b>${e.icon}</b> ${esc(e.label)}`).join(' · ')}</p>`);
+
+$('#btnPlay').onclick = () => { localStorage.setItem('lm-name', $('#pseudo').value.trim()); localStorage.setItem('lm-name2', $('#pseudo2').value.trim()); newGame(); };
+$('#btnScores').onclick = openScores;
+$('#btnEndScores').onclick = openScores;
+$('#btnHow').onclick = () => openOverlay('#help');
+$('#btnHelp').onclick = () => openOverlay('#help');
+$('#btnAgain').onclick = newGame;
+$('#btnMenu').onclick = () => { G = null; show('#menu'); };
+$('#btnPause').onclick = () => togglePause();
+$('#btnResume').onclick = () => togglePause(false);
+$('#btnQuit').onclick = () => { if (G) { G.running = false; } Sound.stopMusic(); document.body.classList.remove('playing'); $('#chips').innerHTML = ''; G = null; show('#menu'); };
+$('#btnMusic').onclick = () => { Sound.init(); const on = Sound.toggleMusic(); $('#btnMusic').classList.toggle('off', !on); };
+$('#btnMusic').classList.toggle('off', !Sound.musicOn);
+function togglePause(v) {
+  if (!G || G.over) return;
+  G.paused = v === undefined ? !G.paused : v;
+  G.paused ? (show('#pause'), Sound.stopMusic()) : (hideAllScreens(), Sound.startMusic());
+}
+
+/* ====================================================================
+   CLAVIER
+   ==================================================================== */
+addEventListener('keydown', e => {
+  // Konami : n'importe quand
+  konamiPos = e.code === konami[konamiPos] ? konamiPos + 1 : (e.code === konami[0] ? 1 : 0);
+  if (konamiPos === konami.length) {
+    konamiPos = 0;
+    if (G && G.running) { G.disco = !G.disco; document.body.classList.toggle('disco', G.disco); Sound.setFast(G.disco); if (G.disco) { secret(G.players[0], 'disco', 'Nuit disco', 'Le musée danse, les gardiens aussi'); G.players.forEach(p => addScore(p, 100)); } }
+  }
+  if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && $('#menu').classList.contains('show')) $('#btnPlay').click(); return; }
+  if (!G || !G.running || G.over) return;
+  if (e.code === 'Escape' || e.code === 'KeyP') { if ($('#help').classList.contains('show') || $('#scores').classList.contains('show')) closeOverlay(); else togglePause(); e.preventDefault(); return; }
+  if (e.code === 'KeyM') { $('#btnMusic').click(); return; }
+  if (e.code === 'KeyH') { openOverlay('#help'); return; }
+  if (G.paused) return;
+  const o = ownerOf(e.code);
+  if (o < 0) return;
+  e.preventDefault();
+  const p = G.players[o];
+  if (!e.repeat) p.keys++;
+  if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ShiftRight') { shoot(p); return; }
+  if (!p.held.includes(e.code)) p.held.push(e.code);
+  if (G.elapsed >= p.next && !(p.buffs.drift > G.elapsed) && p.stun <= G.elapsed) { const d = dirFor(o, e.code); step(p, d[0], d[1]); act(p); p.next = G.elapsed + (p.buffs.boots > G.elapsed ? .075 : p.buffs.slow > G.elapsed ? .22 : .115) + .06; }
+});
+addEventListener('keyup', e => { if (!G) return; for (const p of G.players) p.held = p.held.filter(c => c !== e.code); });
+addEventListener('blur', () => { if (G) G.players.forEach(p => p.held = []); });
+
+/* ====================================================================
+   VUE VISITEUR — BroadcastChannel (même machine) + SSE (serveur)
+   ==================================================================== */
+const bc = 'BroadcastChannel' in window ? new BroadcastChannel('laser-musee') : null;
+let lastPub = 0, liveServer = null;
+function snapshot() {
+  return {
+    W: G.W, H: G.H, tiles: G.tiles.join(''), ver: G.ver, exit: G.exit, time: G.time, elapsed: G.elapsed, mode: G.mode, over: G.over, winner: G.winner,
+    mirrorUntil: G.mirrorUntil, disco: G.disco,
+    doors: G.doors.map(d => ({ x: d.x, y: d.y, color: d.color, mystery: d.mystery, gold: d.gold, icon: d.icon, flipT: d.flipT })),
+    players: G.players.map(p => ({ i: p.i, name: p.name, color: p.color, x: p.x, y: p.y, face: p.face, score: p.score, doors: p.doors, shots: p.shots, buffs: p.buffs, acc: p.acc, mult: p.mult, weapon: p.weapon, stun: p.stun, statue: p.statue, finished: p.finished, visited: [...p.visited] })),
+    bots: G.bots.map(b => ({ x: b.x, y: b.y, face: b.face, stun: b.stun })),
+    beams: G.beams, parts: [],
+  };
+}
+function publish(force) {
+  if (!G || SPECTATE) return;
+  const now = performance.now();
+  if (!force && now - lastPub < 100) return;
+  lastPub = now;
+  const s = snapshot();
+  if (bc) bc.postMessage(s);
+  if (Store.server && (force || now - (publish.srv || 0) > 200)) { publish.srv = now; fetch('api/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s), keepalive: true }).catch(() => {}); }
+}
+function receive(s) {
+  document.body.classList.remove('idle');
+  const prev = G;
+  const tiles = s.tiles.split('').map(Number);
+  const players = s.players.map(p => { const o = prev && prev.players && prev.players[p.i]; return { ...p, rx: o ? o.rx : p.x, ry: o ? o.ry : p.y, visited: new Set(p.visited) }; });
+  const bots = s.bots.map((b, i) => { const o = prev && prev.bots && prev.bots[i]; return { ...b, rx: o ? o.rx : b.x, ry: o ? o.ry : b.y }; });
+  G = { ...s, tiles, players, bots, parts: (prev && prev.parts) || [], walls: prev && prev.ver === s.ver && prev.W === s.W ? prev.walls : null, wallsVer: prev && prev.wallsVer, wallsT: prev && prev.wallsT, spectating: true };
+  document.body.classList.toggle('disco', !!s.disco);
+  $('#hud').style.opacity = 1;
+  $('#hudP2').hidden = s.mode !== 'duo';
+  updateHUD();
+}
+document.querySelectorAll('.screen').forEach(s => s.inert = true);
+if (SPECTATE) {
+  document.body.classList.add('spectate', 'idle');
+  $('#hud .hud-btns').style.display = 'none';
+  if (bc) bc.onmessage = e => receive(e.data);
+  if (ONLINE) { Store.detect().then(ok => { if (ok) { const es = new EventSource('api/live'); es.onmessage = e => { try { receive(JSON.parse(e.data)); } catch {} }; } }); }
+} else {
+  show('#menu');
+  Store.detect();
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (SPECTATE && G) {
+    for (const p of G.players) { p.rx += (p.x - p.rx) * Math.min(1, dt * 15); p.ry += (p.y - p.ry) * Math.min(1, dt * 15); }
+    for (const b of G.bots) { b.rx += (b.x - b.rx) * Math.min(1, dt * 12); b.ry += (b.y - b.ry) * Math.min(1, dt * 12); }
+    G.beams.forEach(b => b.life -= dt * 4); G.beams = G.beams.filter(b => b.life > 0);
+  } else {
+    update(dt);
+    if (G && G.running && !G.paused) publish();
+  }
+  render(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

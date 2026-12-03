@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "laser-musee",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["lasergame/server.js"],
+      "port": 3000
+    }
+  ]
+}
