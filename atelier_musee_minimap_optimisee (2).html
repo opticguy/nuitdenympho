@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atelier du Musée — Éditeur</title>
+<style>
+/* =========================================================
+   ATELIER DU MUSÉE — FEUILLE DE STYLE
+   Ambiance : Myst / Riven, outil de création de niveaux.
+   Tout est volontairement contenu dans un seul fichier pour
+   faciliter la prise en main et l'hébergement.
+   ========================================================= */
+
+:root {
+  --bg: #111512;
+  --panel: #1b211d;
+  --panel-2: #232b25;
+  --panel-3: #2b352d;
+  --line: #3c493e;
+  --text: #e6e5d7;
+  --muted: #9da795;
+  --accent: #c4a66a;
+  --accent-2: #7c9a83;
+  --danger: #bd7467;
+  --shadow: 0 12px 35px rgba(0,0,0,.35);
+  --topbar: 58px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 Georgia, "Times New Roman", serif;
+  overflow: hidden;
+}
+button, input, textarea, select { font: inherit; }
+button {
+  color: var(--text); background: #303a32; border: 1px solid var(--line);
+  padding: 8px 11px; border-radius: 4px; cursor: pointer;
+  transition: .15s ease;
+}
+button:hover { border-color: var(--accent); background: #3a463b; }
+button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+button.primary { background: #806b43; border-color: #b89a5f; color: #fff8e7; }
+button.danger { border-color: #80544d; color: #e9b5aa; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+input, textarea, select {
+  width: 100%; color: var(--text); background: #121713;
+  border: 1px solid var(--line); border-radius: 4px; padding: 8px;
+}
+textarea { min-height: 84px; resize: vertical; }
+label { display: block; color: var(--muted); font-size: 12px; margin: 12px 0 5px; }
+small, .muted { color: var(--muted); }
+h1,h2,h3,p { margin-top: 0; }
+h1 { font-size: 18px; letter-spacing: .08em; font-weight: normal; margin: 0; }
+h2 { font-size: 16px; font-weight: normal; color: #e4d4ae; margin: 0 0 12px; }
+h3 { font-size: 13px; font-weight: normal; color: var(--accent); margin: 18px 0 7px; text-transform: uppercase; letter-spacing: .08em; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.topbar {
+  height: var(--topbar); display: flex; align-items: center; gap: 18px;
+  padding: 0 18px; background: #171d19; border-bottom: 1px solid var(--line);
+}
+.brand { display:flex; align-items:center; gap:10px; min-width: 235px; }
+.brand-mark {
+  width: 28px; height: 28px; border: 1px solid var(--accent);
+  display:grid; place-items:center; color:var(--accent); transform: rotate(45deg);
+}
+.brand-mark span { transform: rotate(-45deg); }
+.top-actions { display:flex; gap:8px; align-items:center; margin-left:auto; }
+.status { color: var(--muted); font-size: 12px; }
+.workspace {
+  height: calc(100vh - var(--topbar));
+  display: grid; grid-template-columns: minmax(190px,15vw) minmax(0,1fr) minmax(260px,21vw);
+}
+.sidebar, .inspector { background: var(--panel); overflow:auto; padding: 15px; }
+.sidebar { border-right: 1px solid var(--line); }
+.inspector { border-left: 1px solid var(--line); }
+.section-title {
+  color: var(--muted); font-size: 11px; text-transform: uppercase;
+  letter-spacing: .13em; margin: 4px 0 10px;
+}
+.tool-list { display:grid; gap:7px; }
+.tool-list button { text-align:left; background:#242d26; }
+.tool-list button span { color:var(--accent); display:inline-block; width:23px; }
+.room-list { display:grid; gap:5px; margin-top:10px; }
+.room-entry {
+  display:flex; align-items:center; gap:8px; text-align:left; padding:8px;
+  background:transparent; border-color:transparent;
+}
+.room-entry.active { background:#394438; border-color:#7e8d70; }
+.room-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); flex:none; }
+.room-entry small { margin-left:auto; }
+.center { min-width:0; display:flex; flex-direction:column; background:#0f1411; }
+.canvas-toolbar {
+  min-height: 48px; display:flex; align-items:center; gap:8px; padding:7px 12px;
+  border-bottom:1px solid var(--line); background:#19201b;
+}
+.canvas-toolbar .spacer { flex:1; }
+.map-wrap {
+  flex:1; overflow:auto; position:relative; padding:28px;
+  background-color:#101612;
+  background-image: radial-gradient(#344137 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+#map {
+  position:relative; width:1100px; height:720px; margin:0 auto;
+  background-image:
+    linear-gradient(rgba(145,164,139,.10) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(145,164,139,.10) 1px, transparent 1px);
+  background-size: 88px 88px;
+  border:1px solid #29372d;
+}
+.map-hint {
+  position:sticky; bottom:0; padding:7px 10px; color:#849080;
+  font:11px/1.4 Arial,sans-serif; background:rgba(15,20,17,.8);
+}
+.room-node {
+  position:absolute; width:154px; height:110px; padding:10px;
+  display:flex; flex-direction:column; justify-content:space-between;
+  background:linear-gradient(145deg,#465344,#29362c);
+  border:1px solid #899477; border-radius:3px; box-shadow:var(--shadow);
+  cursor:grab; user-select:none;
+}
+.room-node:active { cursor:grabbing; }
+.room-node.selected { outline:2px solid var(--accent); outline-offset:3px; }
+.room-node.start { background:linear-gradient(145deg,#776443,#443c2b); border-color:#c5a96e; }
+.room-node .node-name { font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.room-node .node-meta { font:10px Arial,sans-serif; color:#c1cbb9; }
+.room-node .node-icon { font-size:22px; color:#d5c08e; }
+.connection-layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+.connection-layer line { stroke:#c5a96e; stroke-width:3; stroke-dasharray:7 5; opacity:.8; }
+.field-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.image-preview {
+  width:100%; max-height:130px; object-fit:cover; border:1px solid var(--line);
+  background:#101510; margin-top:8px; display:none;
+}
+.surface-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.surface-grid > div:first-child { grid-column:1 / -1; }
+.surface-grid input { font-size:11px; padding:5px; }
+.connection-list { display:grid; gap:6px; }
+.connection-row { display:flex; gap:6px; align-items:center; background:#202820; padding:7px; border:1px solid var(--line); font-size:11px; }
+.connection-row span { flex:1; min-width:0; }
+.connection-row button { padding:4px 7px; }
+.art-item {
+  display:flex; gap:9px; align-items:center; padding:8px; margin:6px 0;
+  background:#202820; border:1px solid var(--line); border-radius:3px;
+}
+.art-thumb { width:44px; height:44px; object-fit:cover; background:#111; }
+.art-item button { margin-left:auto; padding:5px 8px; }
+.empty { color:#7f8a7d; font-size:12px; padding:10px 0; }
+.checkbox-line { display:flex; gap:8px; align-items:center; margin:10px 0; }
+.checkbox-line input { width:auto; }
+.checkbox-line label { margin:0; }
+.hidden { display:none !important; }
+
+/* Galerie immersive : volume fermé, surfaces orientées en perspective 3D. */
+#visitor{position:fixed;inset:0;z-index:20;display:none;color:#eee9d9;background:#080d0a;overflow:hidden}
+#visitor.active{display:flex;flex-direction:column}
+.visit-top{height:clamp(44px,6vh,58px);flex:none;display:flex;align-items:center;padding:0 clamp(10px,2vw,24px);gap:12px;background:rgba(8,13,10,.94);border-bottom:1px solid #465044;z-index:5}
+.visit-top button{margin-left:auto}
+.scene{flex:1;min-height:0;position:relative;overflow:hidden;display:grid;place-items:center;isolation:isolate;background:radial-gradient(ellipse at 50% 45%,#34402f 0,#121b14 58%,#050806 100%)}
+.scene-backdrop{position:absolute;inset:0;background-position:center;background-size:cover;filter:brightness(.38) saturate(.72);transform:scale(1.04)}
+.scene-shade{position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,transparent 34%,rgba(0,0,0,.24) 72%,rgba(0,0,0,.8) 120%),linear-gradient(180deg,rgba(0,0,0,.35),transparent 25%,transparent 72%,rgba(0,0,0,.62))}
+.room-frame{position:relative;z-index:2;width:min(94vw, min(1320px, calc((100vh - var(--topbar,58px))*1.78)));height:min(78vh, min(820px, calc(94vw / 1.48)));min-height:clamp(300px,48vh,620px);perspective:clamp(850px,115vw,1800px);perspective-origin:50% 43%;transform-style:preserve-3d;isolation:isolate;filter:drop-shadow(0 30px 35px rgba(0,0,0,.45));--room-depth:clamp(230px,30vw,440px);--room-half:clamp(180px,23vw,340px)}
+.room-frame{transition:opacity .38s ease,transform .45s ease}.room-frame.is-changing{opacity:.35;transform:scale(.985)}
+.room-frame::after{content:"";position:absolute;inset:5% 7% 7%;pointer-events:none;z-index:4;background:radial-gradient(ellipse at 50% 30%,rgba(255,224,164,.16),transparent 40%),radial-gradient(ellipse at 50% 100%,transparent 35%,rgba(0,0,0,.45));mix-blend-mode:screen}
+.wall,.wall-left,.wall-right,.floor,.ceiling{position:absolute;transform-style:preserve-3d;background-color:#394438;background-repeat:repeat;background-position:center;background-size:cover;backface-visibility:hidden;overflow:hidden}
+.wall{left:16%;right:16%;top:17%;height:61%;transform:translateZ(calc(var(--room-depth) * -1));background-image:linear-gradient(135deg,rgba(126,132,100,.46),rgba(24,36,28,.8));box-shadow:inset 0 0 90px rgba(0,0,0,.62),inset 0 0 0 2px rgba(202,180,128,.24)}
+/* Les cinq panneaux partagent les mêmes plans de référence : leurs arêtes coïncident. */
+.wall-left,.wall-right{top:17%;width:var(--room-depth);height:61%;background-image:linear-gradient(110deg,rgba(100,111,83,.52),rgba(25,36,28,.88));box-shadow:inset 0 0 75px rgba(0,0,0,.55),inset 0 0 0 1px rgba(204,184,139,.2)}
+.wall-left{left:calc(16% - var(--room-depth) / 2);transform:translateZ(calc(var(--room-depth) * -.5)) rotateY(90deg)}
+.wall-right{left:calc(84% - var(--room-depth) / 2);transform:translateZ(calc(var(--room-depth) * -.5)) rotateY(-90deg)}
+.ceiling{left:16%;width:68%;top:calc(17% - var(--room-depth) / 2);height:var(--room-depth);transform-origin:50% 50%;transform:translateZ(calc(var(--room-depth) * -.5)) rotateX(90deg);background-image:linear-gradient(180deg,#394334,#1d281f);box-shadow:inset 0 -35px 70px rgba(0,0,0,.55),inset 0 0 0 1px rgba(204,184,139,.18)}
+.floor{left:16%;width:68%;top:calc(78% - var(--room-depth) / 2);height:var(--room-depth);transform-origin:50% 50%;transform:translateZ(calc(var(--room-depth) * -.5)) rotateX(-90deg);background-image:linear-gradient(180deg,rgba(116,103,72,.72),rgba(31,35,27,.96));box-shadow:inset 0 35px 80px rgba(0,0,0,.48),inset 0 0 0 1px rgba(210,190,140,.3)}
+.wall,.wall-left,.wall-right,.floor,.ceiling{background-position:center;background-repeat:repeat;background-size:cover}
+.room-frame[data-light="warm"]{filter:drop-shadow(0 28px 34px #0009) sepia(.12)}
+.room-frame[data-light="cold"]{filter:drop-shadow(0 28px 34px #0009) hue-rotate(155deg) saturate(.72)}
+.room-frame[data-light="dark"]{filter:brightness(.67) drop-shadow(0 28px 34px #0009)}
+.room-frame[data-light="green"]{filter:drop-shadow(0 28px 34px #0009) hue-rotate(38deg) saturate(.82)}
+.room-frame .gallery-light{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse 20% 28% at 50% 26%,rgba(255,224,166,.25),transparent 75%),radial-gradient(ellipse 18% 25% at 24% 32%,rgba(255,215,154,.16),transparent 75%),radial-gradient(ellipse 18% 25% at 76% 32%,rgba(255,215,154,.16),transparent 75%);mix-blend-mode:screen}
+#visitorArt{position:absolute;inset:0;z-index:3;transform-style:preserve-3d;pointer-events:none}
+.art-wall{position:absolute;top:24%;left:50%;width:clamp(92px,17%,230px);height:clamp(112px,39%,300px);padding:clamp(5px,.8vw,11px);background:linear-gradient(135deg,#795b32,#2a1c10 48%,#b28b4d 55%,#3b2917);border:clamp(4px,.55vw,8px) ridge #9e804b;box-shadow:0 16px 30px #000b,0 3px 8px #000,inset 0 0 0 2px #d2b477;cursor:pointer;pointer-events:auto;transform:translateX(-50%) translateZ(8px);transition:opacity .45s ease,transform .55s cubic-bezier(.2,.7,.2,1),filter .35s ease;opacity:0;animation:artReveal .75s ease forwards}
+.art-wall::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.2) 48%,transparent 62%);pointer-events:none;z-index:2}
+.art-wall img{display:block;width:100%;height:100%;object-fit:contain;background:#151a15;box-shadow:inset 0 0 16px #000}
+.art-wall .art-label{position:absolute;left:-25%;right:-25%;top:calc(100% + 10px);text-align:center;font-size:clamp(10px,.9vw,13px);color:#e8dfc7;text-shadow:0 2px 6px #000;pointer-events:none}
+.art-wall.art-back{width:clamp(66px,12%,170px);height:clamp(82px,27%,210px);transform:translateX(-50%) translateZ(12px)}
+.art-wall.art-left{width:clamp(66px,11%,150px);height:clamp(82px,25%,190px);transform:translateX(-50%) rotateY(25deg) translateZ(16px)}
+.art-wall.art-right{width:clamp(66px,11%,150px);height:clamp(82px,25%,190px);transform:translateX(-50%) rotateY(-25deg) translateZ(16px)}
+@keyframes artReveal{from{opacity:0;filter:blur(4px);translate:0 12px}to{opacity:1;filter:blur(0);translate:0 0}}
+.door-hotspot{position:absolute;z-index:4;bottom:15%;width:11%;height:42%;border:2px solid rgba(210,190,140,.5);background:linear-gradient(90deg,rgba(14,19,15,.92),rgba(100,83,52,.5));cursor:pointer;box-shadow:inset 0 0 30px #000,0 0 22px #0008;transition:opacity .35s,filter .25s,transform .35s}
+.door-hotspot.left{left:14%;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%);transform:perspective(500px) rotateY(18deg)}
+.door-hotspot.right{right:14%;clip-path:polygon(0 0,82% 0,100% 100%,0 100%);transform:perspective(500px) rotateY(-18deg)}
+.door-hotspot.top,.door-hotspot.bottom{left:43%;width:14%;height:22%;border-radius:2px}
+.door-hotspot.top{top:8%;bottom:auto;clip-path:polygon(15% 0,85% 0,100% 100%,0 100%)}
+.door-hotspot.bottom{bottom:2%;clip-path:polygon(0 0,100% 0,85% 100%,15% 100%)}
+.door-hotspot:hover:not(:disabled){border-color:#e3c47e;filter:brightness(1.5)}
+.door-hotspot:disabled{opacity:0;pointer-events:none}
+/* Mini-carte de navigation du visiteur */
+.visit-minimap{position:absolute;right:clamp(10px,2vw,24px);top:clamp(10px,2vh,18px);z-index:8;width:min(270px,42vw);max-height:42vh;background:rgba(7,12,9,.88);border:1px solid rgba(197,177,125,.65);box-shadow:0 12px 30px #0009;backdrop-filter:blur(10px);border-radius:5px;overflow:hidden;font:12px Arial,sans-serif}
+.visit-minimap-head{display:flex;align-items:center;gap:8px;padding:8px 10px;color:#e8dfc7;border-bottom:1px solid #59634f;letter-spacing:.04em}
+.visit-minimap-head strong{font-weight:600}.visit-minimap-head button{margin-left:auto;padding:2px 7px;font:inherit;background:#263329;border:1px solid #68735d;color:#eee9d9;border-radius:3px;cursor:pointer}
+ .visit-minimap-body{padding:10px;overflow:auto;max-height:calc(42vh - 38px)}
+.visit-minimap-grid{position:relative;width:100%;aspect-ratio:12/8;min-width:210px;max-width:420px;margin:auto;border:1px solid #53604e;border-radius:4px;background-color:#111a13;background-image:linear-gradient(#34433488 1px,transparent 1px),linear-gradient(90deg,#34433488 1px,transparent 1px);background-size:8.3333% 12.5%;overflow:hidden}
+.visit-minimap-links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.visit-minimap-links line{stroke:#c8b078;stroke-width:1.6;stroke-dasharray:3 2;opacity:.85}
+.visit-minimap-node{position:absolute;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;padding:2px;border:1px solid #839078;background:#344638;color:#eee9d9;border-radius:3px;cursor:pointer;font:clamp(7px,.65vw,10px) Arial,sans-serif;line-height:1.1;text-align:center;overflow:hidden;overflow-wrap:anywhere;box-shadow:0 2px 5px #0008}
+.visit-minimap-node span{display:block;max-height:100%;overflow:hidden}
+.visit-minimap-node.start{background:#75613d;border-color:#e1c47f}
+.visit-minimap-node.visited{border-color:#a7c49b}
+.visit-minimap-node.current{z-index:2;background:#a17d3d;border:2px solid #ffe0a0;color:#fff;box-shadow:0 0 0 2px #e1c47f55,0 0 12px #e1c47f88}
+.visit-minimap[hidden]{display:none}
+@media(max-width:700px){.visit-minimap{width:min(210px,58vw);max-height:34vh;right:7px;top:7px}.visit-minimap-body{max-height:calc(34vh - 38px)}.visit-minimap-node{padding:6px;font-size:10px}}
+.visit-caption{position:absolute;left:50%;bottom:clamp(10px,2vh,24px);transform:translateX(-50%);padding:9px 16px;background:rgba(5,9,6,.78);border:1px solid #65715e;text-align:center;z-index:5;width:min(760px,88%);font-size:clamp(11px,.95vw,13px);backdrop-filter:blur(8px);transition:opacity .3s ease}
+.art-modal{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(0,0,0,.82);padding:clamp(10px,3vw,28px);opacity:0;transition:opacity .3s}
+.art-modal.active{display:grid;opacity:1}
+.art-modal-card{width:min(720px,95vw);max-height:90vh;overflow:auto;padding:20px;background:#202820;border:1px solid #9a875e;box-shadow:var(--shadow)}
+.art-modal-card img{max-width:100%;max-height:45vh;display:block;margin:10px auto}
+@media(max-width:700px){.room-frame{width:100vw;height:72vh;min-height:300px;--room-depth:clamp(190px,42vw,300px);--room-half:42vw;perspective:900px}.wall{left:13%;right:13%}.wall-left{left:13%}.wall-right{right:13%}.door-hotspot.left{left:9%}.door-hotspot.right{right:9%}.art-wall.art-left{left:23%}.art-wall.art-right{left:77%}.visit-top{font-size:12px}.visit-caption{bottom:8px}}
+@media(min-width:1500px){.room-frame{width:min(88vw,1500px);height:min(82vh,900px);--room-depth:clamp(400px,31vw,560px)}}
+@media(prefers-reduced-motion:reduce){.art-wall,.visit-caption,.door-hotspot{animation:none;transition:none}}
+.visit-caption {
+  position:absolute; left:50%; bottom:22px; transform:translateX(-50%);
+  padding:8px 16px; background:rgba(5,9,6,.78); border:1px solid #65715e;
+  text-align:center; z-index:2; max-width:80%; font-size:12px;
+}
+.art-modal {
+  position:fixed; inset:0; z-index:30; display:none; place-items:center;
+  background:rgba(0,0,0,.78); padding:20px;
+}
+.art-modal.active { display:grid; }
+.art-modal-card {
+  width:min(720px,95vw); max-height:90vh; overflow:auto; padding:20px;
+  background:#202820; border:1px solid #9a875e; box-shadow:var(--shadow);
+}
+.art-modal-card img { max-width:100%; max-height:45vh; display:block; margin:10px auto; }
+@media(max-width:900px) {
+  body { overflow:auto; }
+  .workspace { height:auto; min-height:calc(100vh - var(--topbar)); grid-template-columns:1fr; }
+  .sidebar,.inspector { border:0; border-bottom:1px solid var(--line); }
+  .sidebar { order:1; } .center { order:2; min-height:600px; } .inspector { order:3; }
+  .brand { min-width:0; } .brand h1 { font-size:14px; }
+  .topbar { padding:0 9px; gap:8px; } .top-actions button { padding:6px; font-size:11px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Barre principale : identité du logiciel et commandes globales -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark"><span>✦</span></div>
+    <div><h1>ATELIER DU MUSÉE</h1><small>Éditeur d'espaces — prototype 01</small></div>
+  </div>
+  <div class="status" id="saveStatus">Projet non enregistré</div>
+  <div class="top-actions">
+    <button id="newProjectBtn" title="Créer un nouveau musée">Nouveau</button>
+    <button id="saveBtn" class="primary">Enregistrer</button>
+    <button id="exportBtn" class="primary">Exporter le musée (.zip)</button>
+    <button id="importBtn">Importer</button>
+    <button id="previewBtn" class="primary">Visiter le musée ↗</button>
+  </div>
+  <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+</header>
+
+<!-- Espace de travail principal : outils / plan / inspecteur -->
+<main class="workspace">
+  <aside class="sidebar">
+    <div class="section-title">Construction</div>
+    <div class="tool-list">
+      <button id="addRoomBtn"><span>＋</span> Ajouter une salle</button>
+      <button id="connectModeBtn"><span>⇄</span> Relier deux salles</button>
+      <button id="centerMapBtn"><span>⌖</span> Recentrer le plan</button>
+    </div>
+    <hr>
+    <div class="section-title">Plan du musée</div>
+    <div class="muted" style="font-size:11px">Les salles se placent sur une grille. La salle d'accueil est le point de départ obligatoire.</div>
+    <div id="roomList" class="room-list"></div>
+    <hr>
+    <div class="section-title">Conseil</div>
+    <p class="muted" style="font-size:11px">Glisse les salles sur le plan. Pour créer un passage, active « Relier deux salles », puis clique sur les deux salles à connecter.</p>
+  </aside>
+
+  <section class="center">
+    <div class="canvas-toolbar">
+      <strong>PLAN DU MUSÉE</strong>
+      <span class="muted" id="mapCoords">Grille : 88 × 88</span>
+      <div class="spacer"></div>
+      <button id="zoomOutBtn">−</button><button id="zoomInBtn">＋</button>
+      <button id="deleteRoomBtn" class="danger">Supprimer la salle</button>
+    </div>
+    <div class="map-wrap" id="mapWrap">
+      <div id="map">
+        <!-- SVG au-dessus du plan : dessine les liens entre les salles -->
+        <svg id="connections" class="connection-layer"></svg>
+        <!-- Les blocs de salle sont ajoutés ici par JavaScript -->
+      </div>
+    </div>
+    <div class="map-hint" id="mapHint">Sélectionne une salle pour modifier ses propriétés. Glisse-la pour la déplacer sur la grille.</div>
+  </section>
+
+  <aside class="inspector">
+    <div id="emptyInspector">
+      <h2>Inspecteur</h2>
+      <p class="empty">Sélectionne une salle dans le plan pour modifier son contenu et son apparence.</p>
+    </div>
+    <div id="roomInspector" class="hidden">
+      <h2 id="inspectorTitle">Salle</h2>
+      <label>Nom de la salle</label>
+      <input id="roomName" maxlength="60">
+      <div class="field-row">
+        <div><label>Position X (case)</label><input id="roomX" type="number" min="0" max="11"></div>
+        <div><label>Position Y (case)</label><input id="roomY" type="number" min="0" max="7"></div>
+      </div>
+      <label>Description / ambiance</label>
+      <textarea id="roomDescription" placeholder="Que découvre-t-on dans cette salle ?"></textarea>
+
+      <h3>Décor de la salle</h3>
+      <label>Image de fond (décor)</label>
+      <input id="roomBackground" type="file" accept="image/*">
+      <img id="backgroundPreview" class="image-preview" alt="Aperçu du décor">
+      <button id="clearBackgroundBtn" style="margin-top:7px">Retirer le décor</button>
+
+      <!-- Chaque surface peut avoir sa propre image : les images sont réutilisées
+           dans la visite et copiées dans le ZIP lors de l'export. -->
+      <div class="surface-grid">
+        <div><label>Mur du fond</label><input id="roomWall" type="file" accept="image/*"><img id="wallPreview" class="image-preview" alt="Aperçu du mur du fond"></div>
+        <div><label>Mur gauche</label><input id="roomWallLeft" type="file" accept="image/*"><img id="wallLeftPreview" class="image-preview" alt="Aperçu du mur gauche"></div>
+        <div><label>Mur droit</label><input id="roomWallRight" type="file" accept="image/*"><img id="wallRightPreview" class="image-preview" alt="Aperçu du mur droit"></div>
+        <div><label>Image du sol</label><input id="roomFloor" type="file" accept="image/*"><img id="floorPreview" class="image-preview" alt="Aperçu du sol"></div>
+        <div><label>Image du plafond</label><input id="roomCeiling" type="file" accept="image/*"><img id="ceilingPreview" class="image-preview" alt="Aperçu du plafond"></div>
+      </div>
+      <h3>Éclairage</h3>
+      <label>Teinte / éclairage</label>
+      <select id="roomLight">
+        <option value="normal">Naturel</option>
+        <option value="warm">Chaud / bougies</option>
+        <option value="cold">Froid / lunaire</option>
+        <option value="dark">Sombre / mystérieux</option>
+        <option value="green">Vert / végétal</option>
+      </select>
+      <label>Ambiance sonore (fichier audio)</label>
+      <input id="roomAudio" type="file" accept="audio/*">
+      <div class="muted" id="audioStatus" style="font-size:11px;margin-top:5px">Aucun son importé</div>
+      <button id="clearAudioBtn" style="margin-top:7px">Retirer le son</button>
+
+      <h3>Portes de cette salle</h3>
+      <div id="roomConnections" class="connection-list"></div>
+      <p class="muted" style="font-size:10px">Chaque passage relie une porte précise de cette salle à une porte précise de l'autre salle. Utilise « Relier deux salles » pour créer un passage.</p>
+
+      <h3>Œuvres exposées</h3>
+      <div id="artList"></div>
+      <button id="addArtBtn" class="primary" style="width:100%;margin-top:8px">＋ Ajouter une œuvre</button>
+      <p class="muted" style="font-size:10px;margin-top:8px">Ajoute autant de tableaux que souhaité, choisis leur image, leur titre, leur date, leur description et le mur où les accrocher.</p>
+    </div>
+  </aside>
+</main>
+
+<!-- Éditeur complet d'une œuvre : champs groupés et aperçu de l'image. -->
+<div class="art-modal" id="artEditorModal">
+  <div class="art-modal-card">
+    <h2 id="artEditorHeading">Nouvelle œuvre</h2>
+    <div class="field-row">
+      <div><label>Titre</label><input id="artTitle" maxlength="100"></div>
+      <div><label>Date / période</label><input id="artYear" placeholder="12 juin 2046 / XIXe siècle" maxlength="40"></div>
+    </div>
+    <div class="field-row">
+      <div><label>Auteur / inventeur / collectif</label><input id="artAuthor" maxlength="100"></div>
+      <div><label>Catégorie</label><input id="artCategory" placeholder="Innovation, découverte…" maxlength="60"></div>
+    </div>
+    <label>Mur d’exposition</label>
+    <select id="artWall"><option value="back">Mur du fond</option><option value="left">Mur gauche</option><option value="right">Mur droit</option></select>
+    <label>Description</label><textarea id="artDescription" rows="4"></textarea>
+    <label>Anecdote (facultatif)</label><textarea id="artAnecdote" rows="2"></textarea>
+    <label>Image de l'œuvre</label><input id="artImageFile" type="file" accept="image/*">
+    <img id="artImagePreview" class="image-preview" alt="Aperçu de l'œuvre" style="display:none;max-height:180px">
+    <div style="display:flex;gap:8px;justify-content:space-between;margin-top:18px">
+      <button id="deleteArtworkBtn" class="danger">Supprimer l'œuvre</button>
+      <div style="display:flex;gap:8px"><button id="cancelArtworkBtn">Annuler</button><button id="saveArtworkBtn" class="primary">Enregistrer l'œuvre</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Fenêtre de raccordement : choix explicite de la porte de départ et d'arrivée. -->
+<div class="art-modal" id="connectionModal">
+  <div class="art-modal-card">
+    <h2>Configurer le passage</h2>
+    <p class="muted" id="connectionDescription"></p>
+    <div class="field-row">
+      <div><label>Porte de la première salle</label><select id="fromDoor"></select></div>
+      <div><label>Porte de la seconde salle</label><select id="toDoor"></select></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px">
+      <button id="cancelConnection">Annuler</button>
+      <button id="confirmConnection" class="primary">Créer le passage</button>
+    </div>
+  </div>
+</div>
+
+<!-- Interface de visite du musée. Elle masque l'éditeur et utilise les mêmes données. -->
+<section id="visitor">
+  <div class="visit-top">
+    <strong id="visitMuseumName">Musée de l'Humanité — 2046</strong>
+    <span id="visitRoomName" style="margin-left:18px;color:#c5b68f"></span>
+    <button id="exitVisitor">Quitter la visite</button>
+  </div>
+  <div class="scene">
+    <div class="scene-backdrop" id="sceneBackdrop"></div>
+    <div class="scene-shade"></div>
+    <aside class="visit-minimap" id="editorVisitMinimap" aria-label="Mini-carte des salles"><div class="visit-minimap-head"><strong>Plan du musée</strong><button type="button" id="editorMinimapToggle" aria-expanded="true">−</button></div><div class="visit-minimap-body" id="editorMinimapBody"><div class="visit-minimap-grid" id="editorMinimapGrid"><svg class="visit-minimap-links" id="editorMinimapLinks" aria-hidden="true"></svg></div></div></aside>
+    <div class="room-frame">
+      <div class="ceiling"></div>
+      <div class="wall-left"></div>
+      <div class="wall"></div>
+      <div class="wall-right"></div>
+      <div class="floor"></div>
+      <div class="gallery-light"></div>
+      <button class="door-hotspot left" id="door-left" title="Porte gauche"></button>
+      <button class="door-hotspot right" id="door-right" title="Porte droite"></button>
+      <button class="door-hotspot top" id="door-top" title="Porte au fond"></button>
+      <button class="door-hotspot bottom" id="door-bottom" title="Porte proche"></button>
+      <div id="visitorArt"></div>
+    </div>
+    <div class="visit-caption" id="visitCaption">Bienvenue dans le musée. Choisissez une porte pour explorer.</div>
+  </div>
+</section>
+
+<!-- Fenêtre modale de lecture d'une œuvre -->
+<div class="art-modal" id="artModal">
+  <div class="art-modal-card">
+    <button id="closeArtModal" style="float:right">Fermer ✕</button>
+    <div id="artModalContent"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   1. DONNÉES DU MUSÉE
+   ---------------------------------------------------------
+   Le musée est stocké comme un objet JavaScript. Cette forme
+   de données est ensuite transformée en JSON pour sauvegarde.
+   Les images importées sont stockées sous forme de Data URL.
+   Cela rend le prototype autonome, mais les gros fichiers
+   peuvent rendre le JSON volumineux.
+   ========================================================= */
+
+const CELL = 88;                    // Taille d'une case du plan, en pixels.
+const MAP_COLS = 12;                // Nombre de colonnes disponibles.
+const MAP_ROWS = 8;                 // Nombre de lignes disponibles.
+const NODE_W = 154;                 // Largeur visuelle d'une salle.
+const NODE_H = 110;                 // Hauteur visuelle d'une salle.
+
+let museum = {
+  title: "Musée des réussites de l'Humanité",
+  year: "2046",
+  rooms: [
+    {
+      id: "room-welcome", name: "Accueil", x: 5, y: 3,
+      description: "Bienvenue dans le musée des réussites de l'Humanité. De 2006 à 2046, découvrez les idées qui ont changé notre monde.",
+      background: "", wall: "", wallLeft: "", wallRight: "", floor: "", ceiling: "", audio: "", light: "warm",
+      isStart: true, artworks: []
+    }
+  ],
+  connections: []
+};
+
+let selectedRoomId = "room-welcome"; // Salle actuellement affichée dans l'inspecteur.
+let connectMode = false;             // Vrai lorsque l'utilisateur relie deux salles.
+let firstConnectionRoom = null;      // Première salle choisie en mode connexion.
+let zoom = 1;                        // Zoom visuel du plan.
+let audioPlayer = null;              // Lecteur audio de la salle visitée.
+let dirty = false;                   // Indique si des modifications ne sont pas exportées.
+
+/* Raccourcis pour retrouver les données d'une salle à partir de son identifiant. */
+function getRoom(id) {
+  return museum.rooms.find(room => room.id === id);
+}
+function selectedRoom() {
+  return getRoom(selectedRoomId);
+}
+const AUTOSAVE_KEY = "atelier-musee-project";
+let autosaveTimer = null;
+
+function markDirty() {
+  dirty = true;
+  document.getElementById("saveStatus").textContent = "Modifications non exportées";
+
+  // Attend que l'utilisateur ait fini de taper avant de sauvegarder.
+  // Cela évite d'écrire dans le stockage à chaque touche pressée.
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(saveDraftSilently, 700);
+}
+
+function saveDraftSilently() {
+  try {
+    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(museum));
+    document.getElementById("saveStatus").textContent = "Brouillon sauvegardé automatiquement";
+  } catch (error) {
+    // Le navigateur peut refuser le stockage si le projet est trop volumineux.
+    document.getElementById("saveStatus").textContent = "Sauvegarde auto impossible — exporte ton musée";
+  }
+}
+
+/* =========================================================
+   2. OUTILS DE CRÉATION ET DE POSITIONNEMENT DES SALLES
+   ========================================================= */
+
+function addRoom() {
+  // Cherche une case libre en parcourant la grille de gauche à droite.
+  let position = null;
+  for (let y = 0; y < MAP_ROWS && !position; y++) {
+    for (let x = 0; x < MAP_COLS; x++) {
+      const occupied = museum.rooms.some(room => room.x === x && room.y === y);
+      if (!occupied) { position = {x, y}; break; }
+    }
+  }
+  if (!position) {
+    alert("Le plan est plein. Déplace une salle ou agrandis la grille dans le code.");
+    return;
+  }
+
+  const room = {
+    id: "room-" + Date.now(),
+    name: "Nouvelle salle",
+    x: position.x, y: position.y,
+    description: "", background: "", wall: "", wallLeft: "", wallRight: "", floor: "", ceiling: "", audio: "", light: "normal",
+    isStart: false, artworks: []
+  };
+  museum.rooms.push(room);
+  selectedRoomId = room.id;
+  markDirty();
+  renderAll();
+}
+
+function deleteSelectedRoom() {
+  const room = selectedRoom();
+  if (!room) return;
+  if (room.isStart) {
+    alert("La salle d'accueil est obligatoire et ne peut pas être supprimée.");
+    return;
+  }
+  if (!confirm(`Supprimer « ${room.name} » et ses connexions ?`)) return;
+
+  museum.rooms = museum.rooms.filter(item => item.id !== room.id);
+  museum.connections = museum.connections.filter(link =>
+    link.from !== room.id && link.to !== room.id
+  );
+  selectedRoomId = "room-welcome";
+  markDirty();
+  renderAll();
+}
+
+/* Déplace une salle vers une case, en évitant qu'une autre salle l'occupe. */
+function moveRoom(room, x, y) {
+  x = Math.max(0, Math.min(MAP_COLS - 1, Math.round(x)));
+  y = Math.max(0, Math.min(MAP_ROWS - 1, Math.round(y)));
+  const occupied = museum.rooms.some(other =>
+    other.id !== room.id && other.x === x && other.y === y
+  );
+  if (occupied) return false;
+  room.x = x; room.y = y;
+  markDirty();
+  return true;
+}
+
+/* =========================================================
+   3. CONNEXIONS ENTRE LES SALLES
+   ---------------------------------------------------------
+   Une connexion est un passage. Dans ce prototype, les salles
+   peuvent être reliées même si elles ne sont pas voisines sur
+   la grille. La visite affichera ensuite ces passages comme
+   des portes à gauche ou à droite.
+   ========================================================= */
+
+function toggleConnectMode() {
+  connectMode = !connectMode;
+  firstConnectionRoom = null;
+  const button = document.getElementById("connectModeBtn");
+  button.classList.toggle("primary", connectMode);
+  document.getElementById("mapHint").textContent = connectMode
+    ? "Choisis la première salle, puis la salle de destination. Tu choisiras ensuite les deux portes."
+    : "Sélectionne une salle pour modifier ses propriétés.";
+}
+
+const DOOR_NAMES = {
+  north:"Nord (mur du fond)", east:"Est (mur droit)",
+  south:"Sud (mur proche)", west:"Ouest (mur gauche)"
+};
+
+function chooseConnection(roomId) {
+  if (!firstConnectionRoom) {
+    firstConnectionRoom = roomId;
+    document.getElementById("mapHint").textContent = "Première salle : " + getRoom(roomId).name + ". Clique sur la salle de destination.";
+    return;
+  }
+  if (firstConnectionRoom === roomId) {
+    firstConnectionRoom = null;
+    document.getElementById("mapHint").textContent = "Connexion annulée.";
+    return;
+  }
+  openConnectionDialog(firstConnectionRoom, roomId);
+}
+
+function openConnectionDialog(fromId, toId, editId = null) {
+  const from = getRoom(fromId), to = getRoom(toId);
+  if (!from || !to) return;
+  const fromSelect = document.getElementById("fromDoor");
+  const toSelect = document.getElementById("toDoor");
+  fromSelect.innerHTML = ""; toSelect.innerHTML = "";
+  Object.entries(DOOR_NAMES).forEach(([value,label]) => {
+    fromSelect.add(new Option(label, value));
+    toSelect.add(new Option(label, value));
+  });
+  const existing = editId ? museum.connections.find(link => link.id === editId) : null;
+  if (existing) {
+    fromSelect.value = existing.fromDoor || "east";
+    toSelect.value = existing.toDoor || "west";
+  }
+  document.getElementById("connectionDescription").textContent =
+    `Relier « ${from.name} » à « ${to.name} ». Choisis le côté de la porte dans chaque salle.`;
+  document.getElementById("connectionModal").classList.add("active");
+  document.getElementById("confirmConnection").onclick = () => {
+    const fromDoor = fromSelect.value, toDoor = toSelect.value;
+    const otherLinks = museum.connections.filter(link => link.id !== editId);
+    const duplicate = otherLinks.some(link =>
+      (link.from === fromId && link.to === toId && link.fromDoor === fromDoor && link.toDoor === toDoor) ||
+      (link.from === toId && link.to === fromId && link.fromDoor === toDoor && link.toDoor === fromDoor)
+    );
+    const sideBusy = otherLinks.some(link =>
+      (link.from === fromId && link.fromDoor === fromDoor) ||
+      (link.to === fromId && link.toDoor === fromDoor) ||
+      (link.from === toId && link.fromDoor === toDoor) ||
+      (link.to === toId && link.toDoor === toDoor)
+    );
+    if (duplicate) { alert("Ces deux portes sont déjà reliées."); return; }
+    if (sideBusy) { alert("Une des portes choisies est déjà reliée. Chaque porte ne peut avoir qu'un seul passage."); return; }
+    const connection = {id:editId || ("passage-" + Date.now()), from:fromId, fromDoor, to:toId, toDoor};
+    if (editId) museum.connections = museum.connections.map(link => link.id === editId ? connection : link);
+    else museum.connections.push(connection);
+    markDirty();
+    document.getElementById("connectionModal").classList.remove("active");
+    connectMode = false; firstConnectionRoom = null;
+    document.getElementById("connectModeBtn").classList.remove("primary");
+    document.getElementById("mapHint").textContent = `Passage créé : ${DOOR_NAMES[fromDoor]} ↔ ${DOOR_NAMES[toDoor]}.`;
+    renderAll();
+  };
+}
+
+function removeConnection(connectionId) {
+  museum.connections = museum.connections.filter(link => link.id !== connectionId);
+  markDirty();
+  renderAll();
+}
+
+function renderMap() {
+  const map = document.getElementById("map");
+  // Supprime uniquement les anciennes salles et lignes, pas le conteneur.
+  map.querySelectorAll(".room-node").forEach(node => node.remove());
+  const svg = document.getElementById("connections");
+  svg.setAttribute("viewBox", `0 0 ${map.clientWidth} ${map.clientHeight}`);
+  svg.innerHTML = "";
+
+  // Compte les passages une seule fois : évite de reparcourir toutes les
+  // connexions pour chaque salle lorsque le musée devient grand.
+  const connectionCounts = new Map();
+  museum.connections.forEach(link => {
+    connectionCounts.set(link.from, (connectionCounts.get(link.from) || 0) + 1);
+    connectionCounts.set(link.to, (connectionCounts.get(link.to) || 0) + 1);
+  });
+
+  // Dessine d'abord les connexions derrière les blocs de salles.
+  museum.connections.forEach(link => {
+    const a = getRoom(link.from), b = getRoom(link.to);
+    if (!a || !b) return;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    const edgePoint = (room, side) => {
+      if (side === "north") return [room.x*CELL + NODE_W/2, room.y*CELL];
+      if (side === "south") return [room.x*CELL + NODE_W/2, room.y*CELL + NODE_H];
+      if (side === "west") return [room.x*CELL, room.y*CELL + NODE_H/2];
+      if (side === "east") return [room.x*CELL + NODE_W, room.y*CELL + NODE_H/2];
+      return [room.x*CELL + NODE_W/2, room.y*CELL + NODE_H/2];
+    };
+    const [x1,y1] = edgePoint(a, link.fromDoor);
+    const [x2,y2] = edgePoint(b, link.toDoor);
+    line.setAttribute("x1", x1); line.setAttribute("y1", y1);
+    line.setAttribute("x2", x2); line.setAttribute("y2", y2);
+    svg.appendChild(line);
+  });
+
+  // Crée un bloc visuel et son comportement de glisser-déposer pour chaque salle.
+  museum.rooms.forEach(room => {
+    const node = document.createElement("div");
+    node.className = "room-node" + (room.isStart ? " start" : "") +
+      (room.id === selectedRoomId ? " selected" : "");
+    node.style.left = (room.x * CELL) + "px";
+    node.style.top = (room.y * CELL) + "px";
+    node.innerHTML = `
+      <div class="node-icon">${room.isStart ? "⌂" : "▧"}</div>
+      <div class="node-name"></div>
+      <div class="node-meta">${room.isStart ? "POINT DE DÉPART" : `${room.artworks.length} œuvre(s)`} · ${connectionCounts.get(room.id) || 0} passage(s)</div>`;
+    node.querySelector(".node-name").textContent = room.name;
+    node.addEventListener("click", event => {
+      event.stopPropagation();
+      if (connectMode) chooseConnection(room.id);
+      else { selectedRoomId = room.id; renderAll(); }
+    });
+
+    // Drag : conversion de la position de la souris en coordonnées de grille.
+    let dragStart = null;
+    node.addEventListener("pointerdown", event => {
+      if (connectMode) return;
+      dragStart = {x:event.clientX, y:event.clientY, roomX:room.x, roomY:room.y};
+      node.setPointerCapture(event.pointerId);
+    });
+    node.addEventListener("pointermove", event => {
+      if (!dragStart || !node.hasPointerCapture(event.pointerId)) return;
+      const dx = (event.clientX - dragStart.x) / zoom;
+      const dy = (event.clientY - dragStart.y) / zoom;
+      const previewX = Math.max(0, Math.min(MAP_COLS-1, Math.round(dragStart.roomX + dx/CELL)));
+      const previewY = Math.max(0, Math.min(MAP_ROWS-1, Math.round(dragStart.roomY + dy/CELL)));
+      node.style.left = (previewX * CELL) + "px";
+      node.style.top = (previewY * CELL) + "px";
+    });
+    node.addEventListener("pointerup", event => {
+      if (!dragStart) return;
+      const dx = (event.clientX - dragStart.x) / zoom;
+      const dy = (event.clientY - dragStart.y) / zoom;
+      moveRoom(room, dragStart.roomX + dx/CELL, dragStart.roomY + dy/CELL);
+      dragStart = null;
+      renderAll();
+    });
+    map.appendChild(node);
+  });
+
+  // Le zoom s'applique à l'ensemble du plan, sans modifier les coordonnées sauvegardées.
+  map.style.transform = `scale(${zoom})`;
+  map.style.transformOrigin = "top left";
+  map.style.marginBottom = `${720 * (zoom - 1)}px`;
+}
+
+function renderRoomList() {
+  const list = document.getElementById("roomList");
+  list.innerHTML = "";
+  museum.rooms.forEach(room => {
+    const button = document.createElement("button");
+    button.className = "room-entry" + (room.id === selectedRoomId ? " active" : "");
+    button.innerHTML = `<span class="room-dot"></span><span class="room-name"></span><small>${room.artworks.length}</small>`;
+    button.querySelector(".room-name").textContent = room.name;
+    button.addEventListener("click", () => { selectedRoomId = room.id; renderAll(); });
+    list.appendChild(button);
+  });
+}
+
+/* =========================================================
+   5. INSPECTEUR : MODIFICATION DES PROPRIÉTÉS D'UNE SALLE
+   ========================================================= */
+
+function renderInspector() {
+  const room = selectedRoom();
+  document.getElementById("emptyInspector").classList.toggle("hidden", !!room);
+  document.getElementById("roomInspector").classList.toggle("hidden", !room);
+  if (!room) return;
+
+  document.getElementById("inspectorTitle").textContent = room.isStart ? "Salle d'accueil" : "Propriétés de la salle";
+  document.getElementById("roomName").value = room.name;
+  document.getElementById("roomX").value = room.x;
+  document.getElementById("roomY").value = room.y;
+  document.getElementById("roomDescription").value = room.description || "";
+  document.getElementById("roomLight").value = room.light || "normal";
+
+  const preview = document.getElementById("backgroundPreview");
+  preview.style.display = room.background ? "block" : "none";
+  preview.src = room.background || "";
+  [["wallPreview",room.wall],["wallLeftPreview",room.wallLeft || room.wall],["wallRightPreview",room.wallRight || room.wall],["floorPreview",room.floor],["ceilingPreview",room.ceiling]].forEach(([id,value]) => {
+    const image = document.getElementById(id);
+    image.style.display = value ? "block" : "none";
+    image.src = value || "";
+  });
+  document.getElementById("audioStatus").textContent = room.audio ? "Fichier audio ajouté à cette salle" : "Aucun son importé";
+
+  renderArtworkList();
+  renderRoomConnections();
+}
+
+/* Relie un champ de formulaire à une propriété de la salle active. */
+function updateRoomField(field, value) {
+  const room = selectedRoom();
+  if (!room) return;
+  room[field] = value;
+  markDirty();
+  if (field === "name") { renderRoomList(); renderMap(); }
+}
+
+/* =========================================================
+   6. GESTION DES ŒUVRES
+   ========================================================= */
+
+function renderRoomConnections() {
+  const room = selectedRoom();
+  const list = document.getElementById("roomConnections");
+  list.innerHTML = "";
+  if (!room) return;
+  const links = museum.connections.filter(link => link.from === room.id || link.to === room.id);
+  if (!links.length) {
+    list.innerHTML = '<div class="empty">Aucune porte reliée.</div>';
+    return;
+  }
+  links.forEach(link => {
+    const isFrom = link.from === room.id;
+    const other = getRoom(isFrom ? link.to : link.from);
+    const ownSide = isFrom ? (link.fromDoor || "east") : (link.toDoor || "west");
+    const otherSide = isFrom ? (link.toDoor || "west") : (link.fromDoor || "east");
+    const row = document.createElement("div");
+    row.className = "connection-row";
+    const label = document.createElement("span");
+    label.textContent = `${DOOR_NAMES[ownSide]} → ${other ? other.name : "Salle absente"} (${DOOR_NAMES[otherSide]})`;
+    const edit = document.createElement("button");
+    edit.textContent = "✎"; edit.title = "Modifier les deux portes";
+    edit.addEventListener("click", () => {
+      const firstId = link.from, secondId = link.to;
+      openConnectionDialog(firstId, secondId, link.id);
+    });
+    const del = document.createElement("button");
+    del.textContent = "×"; del.title = "Supprimer ce passage";
+    del.addEventListener("click", () => removeConnection(link.id));
+    row.append(label, edit, del); list.appendChild(row);
+  });
+}
+
+function renderArtworkList() {
+  const room = selectedRoom();
+  const list = document.getElementById("artList");
+  list.innerHTML = "";
+  if (!room || room.artworks.length === 0) {
+    list.innerHTML = '<div class="empty">Aucune œuvre dans cette salle.</div>';
+    return;
+  }
+  room.artworks.forEach((art, index) => {
+    const item = document.createElement("div");
+    item.className = "art-item";
+    if (art.image) {
+      const img = document.createElement("img");
+      img.className = "art-thumb"; img.src = art.image; img.alt = "";
+      item.appendChild(img);
+    } else {
+      const placeholder = document.createElement("div");
+      placeholder.className = "art-thumb"; placeholder.style.display="grid";
+      placeholder.style.placeItems="center"; placeholder.textContent="▧";
+      item.appendChild(placeholder);
+    }
+    const text = document.createElement("div");
+    text.style.minWidth = "0";
+    const title = document.createElement("strong");
+    title.textContent = art.title || "Œuvre sans titre";
+    const year = document.createElement("div");
+    year.className = "muted"; year.style.fontSize = "11px";
+    year.textContent = art.year || "Date inconnue";
+    text.append(title, year);
+    item.appendChild(text);
+    const edit = document.createElement("button");
+    edit.textContent = "✎"; edit.title = "Modifier";
+    edit.addEventListener("click", () => editArtwork(index));
+    item.appendChild(edit);
+    list.appendChild(item);
+  });
+}
+
+let editingArtworkIndex = null;
+let pendingArtworkImage = "";
+
+function addArtwork() {
+  const room = selectedRoom();
+  if (!room) return;
+  editingArtworkIndex = null;
+  pendingArtworkImage = "";
+  openArtworkEditor({
+    id:"art-" + Date.now(), title:"", year:"2046", author:"",
+    category:"Innovation", description:"", anecdote:"", image:""
+  }, true);
+}
+
+function editArtwork(index) {
+  const room = selectedRoom();
+  if (!room || !room.artworks[index]) return;
+  editingArtworkIndex = index;
+  pendingArtworkImage = room.artworks[index].image || "";
+  openArtworkEditor(room.artworks[index], false);
+}
+
+function openArtworkEditor(art, isNew) {
+  document.getElementById("artEditorHeading").textContent = isNew ? "Ajouter une œuvre" : "Modifier une œuvre";
+  document.getElementById("artTitle").value = art.title || "";
+  document.getElementById("artYear").value = art.year || "";
+  document.getElementById("artAuthor").value = art.author || "";
+  document.getElementById("artCategory").value = art.category || "";
+  document.getElementById("artWall").value = art.wall || "back";
+  document.getElementById("artDescription").value = art.description || "";
+  document.getElementById("artAnecdote").value = art.anecdote || "";
+  const preview = document.getElementById("artImagePreview");
+  preview.style.display = pendingArtworkImage ? "block" : "none";
+  preview.src = pendingArtworkImage || "";
+  document.getElementById("deleteArtworkBtn").style.visibility = isNew ? "hidden" : "visible";
+  document.getElementById("artImageFile").value = "";
+  document.getElementById("artEditorModal").classList.add("active");
+}
+
+function closeArtworkEditor() {
+  document.getElementById("artEditorModal").classList.remove("active");
+}
+
+function saveArtworkEditor() {
+  const room = selectedRoom();
+  if (!room) return;
+  const art = {
+    id: editingArtworkIndex === null ? "art-" + Date.now() : room.artworks[editingArtworkIndex].id,
+    title:document.getElementById("artTitle").value.trim() || "Œuvre sans titre",
+    year:document.getElementById("artYear").value.trim(),
+    author:document.getElementById("artAuthor").value.trim(),
+    category:document.getElementById("artCategory").value.trim(),
+    wall:document.getElementById("artWall").value,
+    description:document.getElementById("artDescription").value.trim(),
+    anecdote:document.getElementById("artAnecdote").value.trim(),
+    image:pendingArtworkImage
+  };
+  if (editingArtworkIndex === null) room.artworks.push(art);
+  else room.artworks[editingArtworkIndex] = art;
+  markDirty();
+  closeArtworkEditor();
+  renderAll();
+}
+
+function deleteArtwork() {
+  const room = selectedRoom();
+  if (editingArtworkIndex === null || !room) return;
+  if (!confirm("Supprimer définitivement cette œuvre ?")) return;
+  room.artworks.splice(editingArtworkIndex, 1);
+  markDirty();
+  closeArtworkEditor();
+  renderAll();
+}
+
+/* =========================================================
+   7. IMPORT DE FICHIERS
+   ---------------------------------------------------------
+   FileReader transforme une image ou un son en Data URL afin
+   de pouvoir l'embarquer dans le JSON du musée.
+   ========================================================= */
+
+function readFileAsDataURL(file, callback) {
+  const reader = new FileReader();
+  reader.onload = () => callback(reader.result);
+  reader.onerror = () => alert("Impossible de lire ce fichier.");
+  reader.readAsDataURL(file);
+}
+
+/*
+ * Réduit les grandes images avant de les stocker dans le projet.
+ * - largeur ou hauteur maximale : 1600 px ;
+ * - format WebP, plus léger que les photos JPEG/PNG classiques ;
+ * - si le navigateur ne sait pas convertir, on garde l'image d'origine.
+ * Les dimensions sont suffisantes pour les décors et les œuvres du musée.
+ */
+async function readOptimizedImage(file, callback) {
+  if (!file || !file.type.startsWith("image/")) {
+    alert("Choisis un fichier image valide.");
+    return;
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    alert("Cette image dépasse 15 Mo. Réduis-la avant de l'importer.");
+    return;
+  }
+
+  try {
+    if (!window.createImageBitmap) throw new Error("Conversion non disponible");
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+
+    canvas.toBlob(blob => {
+      if (!blob) {
+        readFileAsDataURL(file, callback);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => callback(reader.result);
+      reader.onerror = () => alert("Impossible de convertir cette image.");
+      reader.readAsDataURL(blob);
+    }, "image/webp", 0.84);
+  } catch (error) {
+    // Compatibilité : certains navigateurs ne proposent pas createImageBitmap.
+    readFileAsDataURL(file, callback);
+  }
+}
+
+document.getElementById("roomBackground").addEventListener("change", event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  readOptimizedImage(file, data => {
+    updateRoomField("background", data);
+    renderInspector();
+  });
+});
+document.getElementById("clearBackgroundBtn").addEventListener("click", () => {
+  updateRoomField("background", ""); renderInspector();
+});
+// Import indépendant des images du mur, du sol et du plafond.
+["wall","wallLeft","wallRight","floor","ceiling"].forEach(surface => {
+  document.getElementById("room" + surface[0].toUpperCase() + surface.slice(1)).addEventListener("change", event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    readOptimizedImage(file, data => { updateRoomField(surface, data); renderInspector(); });
+    event.target.value = "";
+  });
+});
+document.getElementById("roomAudio").addEventListener("change", event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith("audio/")) { alert("Choisis un fichier audio valide."); return; }
+  if (file.size > 20 * 1024 * 1024) { alert("Le fichier audio dépasse 20 Mo."); return; }
+  readFileAsDataURL(file, data => {
+    updateRoomField("audio", data); renderInspector();
+  });
+});
+document.getElementById("clearAudioBtn").addEventListener("click", () => {
+  updateRoomField("audio", ""); renderInspector();
+});
+
+/* =========================================================
+   8. SAUVEGARDE, EXPORT ET IMPORT JSON
+   ========================================================= */
+
+function downloadJSON() {
+  clearTimeout(autosaveTimer);
+  const json = JSON.stringify(museum, null, 2);
+  const blob = new Blob([json], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = "mon-musee.json";
+  link.click();
+  // Laisse au navigateur le temps de démarrer le téléchargement.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  dirty = false;
+  document.getElementById("saveStatus").textContent = "Projet exporté";
+}
+
+/* Vérifie et complète les données importées avant de les utiliser. */
+function normalizeMuseumData(data) {
+  if (!data || !Array.isArray(data.rooms) || data.rooms.length === 0) {
+    throw new Error("Le fichier ne contient aucune salle.");
+  }
+  const startRoom = data.rooms.find(room => room && room.isStart);
+  if (!startRoom) throw new Error("Le fichier ne contient pas de salle d'accueil.");
+
+  const validIds = new Set();
+  const rooms = data.rooms.map((room, index) => {
+    if (!room || typeof room !== "object") throw new Error("Une salle du fichier est invalide.");
+    const id = String(room.id || `room-import-${index}`);
+    if (validIds.has(id)) throw new Error("Deux salles ont le même identifiant.");
+    validIds.add(id);
+    return {
+      ...room, id,
+      name: String(room.name || "Salle sans nom"),
+      x: Math.max(0, Math.min(MAP_COLS - 1, Number(room.x) || 0)),
+      y: Math.max(0, Math.min(MAP_ROWS - 1, Number(room.y) || 0)),
+      description: String(room.description || ""),
+      background: room.background || "", wall: room.wall || "", wallLeft: room.wallLeft || room.wall || "", wallRight: room.wallRight || room.wall || "",
+      floor: room.floor || "", ceiling: room.ceiling || "", audio: room.audio || "",
+      light: room.light || "normal", isStart: room === startRoom,
+      artworks: Array.isArray(room.artworks) ? room.artworks.map(art => ({
+        ...art, id: String(art.id || ("art-" + Math.random().toString(36).slice(2))),
+        title: String(art.title || "Œuvre sans titre"), image: art.image || ""
+      })) : []
+    };
+  });
+
+  // Ignore les connexions incomplètes ou pointant vers une salle inexistante.
+  const connections = (Array.isArray(data.connections) ? data.connections : [])
+    .filter(link => link && validIds.has(String(link.from)) && validIds.has(String(link.to)) && link.from !== link.to)
+    .map((link, index) => ({
+      ...link, id: String(link.id || `passage-import-${index}`),
+      from: String(link.from), to: String(link.to),
+      fromDoor: DOOR_NAMES[link.fromDoor] ? link.fromDoor : "east",
+      toDoor: DOOR_NAMES[link.toDoor] ? link.toDoor : "west"
+    }));
+
+  return { title:String(data.title || "Mon musée"), year:String(data.year || "2046"), rooms, connections };
+}
+
+function importJSON(file) {
+  if (!file || file.size > 100 * 1024 * 1024) {
+    alert("Fichier absent ou trop volumineux (maximum 100 Mo).");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      museum = normalizeMuseumData(JSON.parse(reader.result));
+      selectedRoomId = museum.rooms.find(room => room.isStart).id;
+      markDirty(); renderAll();
+    } catch (error) {
+      alert("Import impossible : " + error.message);
+    }
+  };
+  reader.onerror = () => alert("Impossible de lire le fichier JSON.");
+  reader.readAsText(file);
+}
+
+/* Sauvegarde locale de secours : le projet reste disponible dans ce navigateur. */
+function saveLocally() {
+  try {
+    clearTimeout(autosaveTimer);
+    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(museum));
+    dirty = false;
+    document.getElementById("saveStatus").textContent = "Enregistré dans ce navigateur";
+  } catch (error) {
+    alert("La sauvegarde locale a échoué. Les images importées sont peut-être trop volumineuses. Utilise Exporter JSON.");
+  }
+}
+
+/* =========================================================
+   8 BIS. EXPORT D'UN MUSÉE AUTONOME EN ZIP
+   ---------------------------------------------------------
+   L'archive contient un site visiteur prêt à publier :
+   - index.html : le musée jouable ;
+   - assets/ : toutes les images et pistes audio importées ;
+   - museum.json : les données du musée, avec chemins relatifs ;
+   - LISEZ-MOI.txt : instructions de publication.
+   Le ZIP est créé directement dans le navigateur, sans serveur.
+   ========================================================= */
+
+function dataURLToBlobParts(dataURL) {
+  const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(dataURL);
+  if (!match) return null;
+  const mime = match[1] || "application/octet-stream";
+  let bytes;
+  if (match[2]) {
+    const binary = atob(match[3]);
+    bytes = new Uint8Array(binary.length);
+    for (let i=0; i<binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  } else {
+    bytes = new TextEncoder().encode(decodeURIComponent(match[3]));
+  }
+  const extensions = {
+    "image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif",
+    "image/svg+xml":"svg","audio/mpeg":"mp3","audio/ogg":"ogg",
+    "audio/wav":"wav","audio/mp4":"m4a","audio/webm":"webm"
+  };
+  return {bytes, ext:extensions[mime] || "bin"};
+}
+
+function buildVisitorHTML(exportedMuseum) {
+  // La page visiteur embarque les données : elle fonctionne seule, sans API.
+  // Les images et les sons restent dans assets/ avec des chemins relatifs.
+  const safeData = JSON.stringify(exportedMuseum).replace(/</g, "\\u003c");
+  const safeTitle = String(exportedMuseum.title || "Musée").replace(/[<>&"']/g, "");
+  return `<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101711"><meta name="description" content="Visitez ${safeTitle}">
+<title>${safeTitle}</title>
+<style>
+:root{color-scheme:dark;--bg:#090e0b;--panel:#151e17;--line:#66745e;--gold:#c5b17d;--text:#eee9d9;--muted:#b7c0ad}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px Georgia,serif;min-height:100vh}
+button{font:inherit;color:var(--text);background:#263329;border:1px solid var(--line);padding:10px 14px;cursor:pointer;border-radius:3px}
+button:hover,button:focus-visible{border-color:var(--gold);background:#394638;outline:2px solid transparent}button:disabled{opacity:.22;cursor:default}
+header{height:clamp(44px,6vh,58px);background:#101711ed;border-bottom:1px solid #485544;display:flex;align-items:center;padding:0 clamp(10px,2vw,24px);gap:14px;position:relative;z-index:5}
+header strong{font-weight:normal;letter-spacing:.08em;color:var(--gold)}#roomName{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#progress{margin-left:auto;color:var(--muted);font:12px Arial;white-space:nowrap}
+.scene{height:calc(100vh - clamp(44px,6vh,58px));min-height:360px;position:relative;display:grid;place-items:center;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 45%,#34402f 0,#121b14 58%,#050806 100%)}
+.backdrop{position:absolute;inset:0;background-position:center;background-size:cover;filter:brightness(.38) saturate(.72);transform:scale(1.04)}
+.shade{position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,transparent 34%,rgba(0,0,0,.24) 72%,rgba(0,0,0,.8) 120%),linear-gradient(180deg,rgba(0,0,0,.35),transparent 25%,transparent 72%,rgba(0,0,0,.62))}
+.frame{transition:opacity .38s ease,transform .45s ease}.frame.is-changing{opacity:.35;transform:scale(.985)}
+.frame{position:relative;width:min(94vw,min(1320px,calc((100vh - 58px)*1.78)));height:min(78vh,min(820px,calc(94vw / 1.48)));min-height:clamp(300px,48vh,620px);z-index:1;perspective:clamp(850px,115vw,1800px);perspective-origin:50% 43%;transform-style:preserve-3d;isolation:isolate;filter:drop-shadow(0 30px 35px rgba(0,0,0,.45));--room-depth:clamp(230px,30vw,440px)}
+.wall,.wall-left,.wall-right,.floor,.ceiling{position:absolute;transform-style:preserve-3d;background-color:#394438;background-repeat:repeat;background-position:center;background-size:cover;backface-visibility:hidden;overflow:hidden}
+.wall{left:16%;right:16%;top:17%;height:61%;transform:translateZ(calc(var(--room-depth)*-1));background-image:linear-gradient(135deg,#7e846f75,#18241ccc);box-shadow:inset 0 0 90px #0009,inset 0 0 0 2px #cbb48257}
+.wall-left,.wall-right{top:17%;width:var(--room-depth);height:61%;background-image:linear-gradient(110deg,#646f537d,#19241ce0);box-shadow:inset 0 0 75px #0009,inset 0 0 0 1px #ccb88b3d}
+.wall-left{left:calc(16% - var(--room-depth)/2);transform:translateZ(calc(var(--room-depth)*-.5)) rotateY(90deg)}
+.wall-right{left:calc(84% - var(--room-depth)/2);transform:translateZ(calc(var(--room-depth)*-.5)) rotateY(-90deg)}
+.ceiling{left:16%;width:68%;top:calc(17% - var(--room-depth)/2);height:var(--room-depth);transform:translateZ(calc(var(--room-depth)*-.5)) rotateX(90deg);background-image:repeating-linear-gradient(90deg,transparent 0 58px,#ffffff0a 59px 60px),linear-gradient(180deg,#394334,#1d281f);box-shadow:inset 0 -35px 70px #0009,inset 0 0 0 1px #ccb88b2e}
+.floor{left:16%;width:68%;top:calc(78% - var(--room-depth)/2);height:var(--room-depth);transform:translateZ(calc(var(--room-depth)*-.5)) rotateX(-90deg);background-image:repeating-linear-gradient(90deg,#ffffff0a 0 2px,transparent 2px 72px),repeating-linear-gradient(0deg,#00000012 0 2px,transparent 2px 72px),linear-gradient(180deg,#746748b8,#1f231bf5);box-shadow:inset 0 35px 80px #0008,inset 0 0 0 1px #d2be6b}
+.frame[data-light="warm"]{filter:drop-shadow(0 28px 34px #0009) sepia(.12)}.frame[data-light="cold"]{filter:drop-shadow(0 28px 34px #0009) hue-rotate(155deg) saturate(.72)}.frame[data-light="dark"]{filter:brightness(.67) drop-shadow(0 28px 34px #0009)}.frame[data-light="green"]{filter:drop-shadow(0 28px 34px #0009) hue-rotate(38deg) saturate(.82)}
+.gallery-light{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse 20% 28% at 50% 26%,#ffe0a640,transparent 75%),radial-gradient(ellipse 18% 25% at 24% 32%,#ffd79a29,transparent 75%),radial-gradient(ellipse 18% 25% at 76% 32%,#ffd79a29,transparent 75%);mix-blend-mode:screen}
+.door{position:absolute;width:11%;height:42%;bottom:15%;border:2px solid #c5b68f99;background:linear-gradient(90deg,#141914eb,#75634480);box-shadow:inset 0 0 30px #000,0 0 22px #0008;cursor:pointer;z-index:4;transition:opacity .35s,filter .25s,transform .35s}
+.door:hover:not(:disabled){filter:brightness(1.5);border-color:#e3c47e}.door:disabled{display:none}
+.door.west{left:14%;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%);transform:perspective(500px) rotateY(18deg)}.door.east{right:14%;clip-path:polygon(0 0,82% 0,100% 100%,0 100%);transform:perspective(500px) rotateY(-18deg)}
+.door.north,.door.south{left:43%;width:14%;height:22%;border-radius:3px}.door.north{top:8%;bottom:auto;clip-path:polygon(15% 0,85% 0,100% 100%,0 100%)}.door.south{bottom:2%;clip-path:polygon(0 0,100% 0,85% 100%,15% 100%)}
+.artworks{position:absolute;inset:0;z-index:3;transform-style:preserve-3d;pointer-events:none}
+.art{position:absolute;top:24%;left:50%;width:clamp(92px,17%,230px);height:clamp(112px,39%,300px);padding:clamp(5px,.8vw,11px);background:linear-gradient(135deg,#795b32,#2a1c10 48%,#b28b4d 55%,#3b2917);border:clamp(4px,.55vw,8px) ridge #9e804b;box-shadow:0 16px 30px #000b,0 3px 8px #000,inset 0 0 0 2px #d2b477;cursor:pointer;pointer-events:auto;transform:translateX(-50%) translateZ(8px);opacity:0;animation:artReveal .75s ease forwards;transition:opacity .35s,transform .45s}
+.art:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,#ffffff33 48%,transparent 62%);pointer-events:none;z-index:2}
+.art img{width:100%;height:100%;object-fit:contain;background:#171b16;display:block}.art span{position:absolute;top:calc(100% + 10px);left:-25%;width:150%;text-align:center;font-size:12px;text-shadow:0 2px 6px #000;pointer-events:none}
+.art.art-back{width:clamp(66px,12%,170px);height:clamp(82px,27%,210px);transform:translateX(-50%) translateZ(12px)}.art.art-left{width:clamp(66px,11%,150px);height:clamp(82px,25%,190px);transform:translateX(-50%) rotateY(25deg) translateZ(16px)}.art.art-right{width:clamp(66px,11%,150px);height:clamp(82px,25%,190px);transform:translateX(-50%) rotateY(-25deg) translateZ(16px)}
+@keyframes artReveal{from{opacity:0;filter:blur(4px);translate:0 12px}to{opacity:1;filter:blur(0);translate:0 0}}
+/* Mini-carte interactive des salles */
+.minimap{position:absolute;right:clamp(10px,2vw,24px);top:clamp(10px,2vh,18px);z-index:6;width:min(270px,42vw);max-height:42vh;background:#070c09e8;border:1px solid #c5b17d99;box-shadow:0 12px 30px #0009;backdrop-filter:blur(10px);border-radius:5px;overflow:hidden;font:12px Arial,sans-serif}
+.minimap-head{display:flex;align-items:center;padding:8px 10px;gap:8px;border-bottom:1px solid #59634f;color:#eee9d9;letter-spacing:.04em}.minimap-head button{margin-left:auto;padding:2px 7px;font:inherit}
+ .minimap-body{padding:10px;overflow:auto;max-height:calc(42vh - 38px)}
+ .minimap-map{position:relative;width:100%;aspect-ratio:12/8;min-width:210px;max-width:420px;margin:auto;border:1px solid #53604e;border-radius:4px;background-color:#111a13;background-image:linear-gradient(#34433488 1px,transparent 1px),linear-gradient(90deg,#34433488 1px,transparent 1px);background-size:8.3333% 12.5%;overflow:hidden}
+ .minimap-links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+ .minimap-links line{stroke:#c8b078;stroke-width:1.6;stroke-dasharray:3 2;opacity:.85}
+ .minimap-node{position:absolute;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;padding:2px;border:1px solid #839078;background:#344638;color:#eee9d9;border-radius:3px;cursor:pointer;font:clamp(7px,.65vw,10px) Arial,sans-serif;line-height:1.1;text-align:center;overflow:hidden;overflow-wrap:anywhere;box-shadow:0 2px 5px #0008}
+ .minimap-node span{display:block;max-height:100%;overflow:hidden}
+ .minimap-node.start{background:#75613d;border-color:#e1c47f}
+ .minimap-node.visited{border-color:#a7c49b}
+ .minimap-node.current{z-index:2;background:#a17d3d;border:2px solid #ffe0a0;color:#fff;box-shadow:0 0 0 2px #e1c47f55,0 0 12px #e1c47f88}
+ .minimap[hidden]{display:none}
+@media(max-width:700px){.minimap{width:min(210px,58vw);max-height:34vh;right:7px;top:7px}.minimap-body{max-height:calc(34vh - 38px)}.minimap-node{padding:6px;font-size:10px}}
+.caption{position:absolute;bottom:clamp(10px,2vh,24px);left:50%;transform:translateX(-50%);width:min(760px,88%);padding:10px 18px;background:#050906d9;border:1px solid #65715e;text-align:center;font-size:13px;z-index:5;backdrop-filter:blur(8px);transition:opacity .3s}
+.toolbar{position:absolute;left:14px;top:14px;z-index:5;display:flex;gap:7px;flex-wrap:wrap}.toolbar button{font:12px Arial;background:#101711e8}
+.modal,.welcome{display:none;position:fixed;inset:0;z-index:8;background:#000d;place-items:center;padding:18px}.modal.open,.welcome.open{display:grid}
+.card,.welcome-card{width:min(760px,95vw);max-height:90vh;overflow:auto;background:#202820;border:1px solid #9a875e;padding:24px;box-shadow:0 12px 35px #000}.card h2,.welcome-card h1{font-weight:normal;color:var(--gold)}.card img{max-width:100%;max-height:48vh;display:block;margin:14px auto}.card .close{float:right}
+.welcome-card{text-align:center;width:min(650px,94vw);padding:clamp(24px,6vw,54px)}.welcome-card p{color:var(--muted);line-height:1.7}.welcome-card button{margin-top:12px;background:#655638;border-color:var(--gold);padding:12px 22px}
+.room-menu{display:none;position:fixed;inset:56px 0 0;z-index:7;background:#080d0bf2;padding:24px;overflow:auto}.room-menu.open{display:block}.room-menu-inner{max-width:700px;margin:auto}.room-menu button{display:block;width:100%;text-align:left;margin:7px 0}.room-menu button small{display:block;color:var(--muted);margin-top:3px}
+@media(max-width:700px){header{padding:0 10px;gap:8px;font-size:13px}.frame{width:100vw;height:72vh;min-height:300px;--room-depth:clamp(190px,42vw,300px);perspective:900px}.wall{left:13%;right:13%}.wall-left{left:13%}.wall-right{right:13%}.art{width:25%;height:30%;top:25%;padding:4px;border-width:3px}.art.art-left{left:23%}.art.art-right{left:77%}.caption{font-size:11px;width:92%;bottom:8px}.toolbar{left:7px;top:7px}.toolbar button{padding:8px;font-size:11px}.door{width:16%}.door.west{left:8%}.door.east{right:8%}}
+@media(min-width:1500px){.frame{width:min(88vw,1500px);height:min(82vh,900px);--room-depth:clamp(400px,31vw,560px)}}
+@media(prefers-reduced-motion:reduce){.art,.caption,.door,.toolbar button{animation:none;transition:none}}
+</style></head><body>
+<header><strong>${safeTitle}</strong><span id="roomName"></span><span id="progress"></span></header>
+<main class="scene" aria-label="Salle du musée"><div class="backdrop" id="backdrop"></div><div class="shade"></div>
+<aside class="minimap" id="minimap" aria-label="Mini-carte des salles"><div class="minimap-head"><strong>Plan du musée</strong><button id="minimapToggle" type="button" aria-expanded="true">−</button></div><div class="minimap-body" id="minimapBody"><div class="minimap-map" id="minimapGrid"><svg class="minimap-links" id="minimapLinks" aria-hidden="true"></svg></div></div></aside>
+<div class="toolbar"><button id="roomsBtn" type="button">☷ Salles</button><button id="soundBtn" type="button" aria-pressed="true">♫ Son : activé</button><button id="fullBtn" type="button">Plein écran</button></div>
+<div class="frame" id="roomFrame"><div class="ceiling" id="ceiling"></div><div class="wall-left" id="wallLeft"></div><div class="wall" id="wall"></div><div class="wall-right" id="wallRight"></div><div class="floor" id="floor"></div><div class="gallery-light"></div>
+${["west","east","north","south"].map(side=>`<button class="door ${side}" id="door-${side}" type="button" aria-label="Porte ${side}"></button>`).join("")}
+<div id="artworks"></div></div><div class="caption" id="caption" aria-live="polite"></div></main>
+<div class="welcome open" id="welcome"><section class="welcome-card"><h1>${safeTitle}</h1><p id="welcomeText">Bienvenue dans ce musée. Explorez les salles, franchissez les portes et découvrez les œuvres exposées.</p><button id="enterBtn" type="button">Entrer dans le musée</button></section></div>
+<nav class="room-menu" id="roomMenu" aria-label="Liste des salles"><div class="room-menu-inner"><button id="closeRooms" type="button">← Retour à la visite</button><h2>Les salles du musée</h2><div id="roomList"></div></div></nav>
+<div class="modal" id="modal"><article class="card"><button class="close" id="close" type="button">Fermer ✕</button><div id="detail"></div></article></div>
+<script>
+const museum=${safeData};
+// Recherche d'une salle par son identifiant, sans supposer qu'elle existe.
+const byId=id=>museum.rooms.find(r=>r.id===id);
+let current=(museum.rooms.find(r=>r.isStart)||museum.rooms[0]).id;
+let sound=null, soundEnabled=true, visited=new Set();
+const elementCache=new Map();
+const $=id=>{if(!elementCache.has(id))elementCache.set(id,document.getElementById(id));return elementCache.get(id)};
+
+// Une connexion donne une porte et la salle située derrière cette porte.
+function links(room){return museum.connections.filter(c=>c.from===room.id||c.to===room.id).map(c=>({side:c.from===room.id?(c.fromDoor||"east"):(c.toDoor||"west"),target:byId(c.from===room.id?c.to:c.from)})).filter(c=>c.target)}
+
+// Construit la liste des salles à partir des données, sans injecter de HTML utilisateur.
+function renderRoomList(){const list=$("roomList");list.replaceChildren();museum.rooms.forEach((room,i)=>{const b=document.createElement("button");b.type="button";const name=document.createElement("span");name.textContent=(room.isStart?"⌂ ":"")+(room.name||"Salle sans nom");const info=document.createElement("small");info.textContent=(visited.has(room.id)?"Visitée":"À découvrir")+" · "+((room.artworks||[]).length)+" œuvre(s)";b.append(name,info);b.onclick=()=>{visit(room.id);$("roomMenu").classList.remove("open")};list.append(b)})}
+
+// Mini-carte persistante : accès direct aux salles, état visité et salle active.
+function renderMinimap(){
+ const grid=$("minimapGrid");if(!grid)return;
+ grid.querySelectorAll(".minimap-node").forEach(n=>n.remove());
+ const svg=$("minimapLinks");if(svg){svg.setAttribute("viewBox","0 0 1200 800");svg.replaceChildren();}
+ const cols=12,rows=8,cell=100;
+ (museum.connections||[]).forEach(link=>{
+  const a=byId(link.from),b=byId(link.to);if(!a||!b||!svg)return;
+  const line=document.createElementNS("http://www.w3.org/2000/svg","line");
+  line.setAttribute("x1",(Number(a.x||0)+.5)*cell);line.setAttribute("y1",(Number(a.y||0)+.5)*cell);
+  line.setAttribute("x2",(Number(b.x||0)+.5)*cell);line.setAttribute("y2",(Number(b.y||0)+.5)*cell);svg.appendChild(line);
+ });
+ museum.rooms.forEach(room=>{
+  const b=document.createElement("button");b.type="button";
+  b.className="minimap-node"+(room.isStart?" start":"")+(visited.has(room.id)?" visited":"")+(room.id===current?" current":"");
+  const x=Math.max(0,Math.min(cols-1,Number(room.x)||0)),y=Math.max(0,Math.min(rows-1,Number(room.y)||0));
+  b.style.left=(x/cols*100+.35)+"%";b.style.top=(y/rows*100+.55)+"%";
+  b.style.width=(100/cols-.7)+"%";b.style.height=(100/rows-1.1)+"%";
+  const label=document.createElement("span");label.textContent=(room.isStart?"⌂ ":"")+(room.name||"Salle sans nom");b.appendChild(label);
+  b.title=(room.name||"Salle")+" — colonne "+(x+1)+", ligne "+(y+1)+" · Aller à cette salle";
+  b.setAttribute("aria-label",b.title);b.setAttribute("aria-current",room.id===current?"page":"false");
+  b.onclick=()=>visit(room.id);grid.appendChild(b);
+ });
+}
+$("minimapToggle").onclick=e=>{const body=$("minimapBody"),collapsed=!body.hidden;body.hidden=collapsed;e.currentTarget.textContent=collapsed?"+":"−";e.currentTarget.setAttribute("aria-expanded",String(!collapsed))};
+
+// Affiche une salle, ses décors, ses œuvres et uniquement les portes connectées.
+function visit(id){
+ const r=byId(id);if(!r)return;
+ current=id;visited.add(id);renderMinimap();
+ const frame=$("roomFrame"),caption=$("caption");
+ frame.dataset.light=r.light||"normal";
+ $("roomName").textContent=" — "+(r.name||"Salle sans nom");
+ $("progress").textContent=visited.size+" / "+museum.rooms.length+" visitées";
+ caption.style.opacity="0";
+ $("backdrop").style.backgroundImage=r.background?'url("'+r.background+'")':"";
+ const tint={normal:"none",warm:"sepia(.25)",cold:"hue-rotate(165deg) saturate(.7)",dark:"brightness(.45)",green:"hue-rotate(45deg) saturate(.8)"};
+ $("backdrop").style.filter='brightness(.65) saturate(.8) '+(tint[r.light]||"");
+ const wallImages={wall:r.wall,wallLeft:r.wallLeft||r.wall,wallRight:r.wallRight||r.wall};
+ Object.entries(wallImages).forEach(([id,url])=>{$(id).style.backgroundImage=url?'linear-gradient(#0003,#0003),url("'+url+'")':"";$(id).style.backgroundSize=url?"cover":"";});
+ $("floor").style.backgroundImage=r.floor?'linear-gradient(#0004,#0004),url("'+r.floor+'")':"";
+ $("ceiling").style.backgroundImage=r.ceiling?'linear-gradient(#0004,#0004),url("'+r.ceiling+'")':"";
+ const exits=links(r);
+ ["west","east","north","south"].forEach(side=>{const c=exits.find(x=>x.side===side),b=$("door-"+side);b.disabled=!c;b.title=c?"Aller vers "+c.target.name:"Aucune porte";b.onclick=c?()=>visit(c.target.id):null});
+ const box=$("artworks"),fragment=document.createDocumentFragment(),wallCounts={back:0,left:0,right:0};
+ (r.artworks||[]).forEach((a,i)=>{
+  const side=["back","left","right"].includes(a.wall)?a.wall:["left","back","right"][i%3],n=wallCounts[side]++;
+  const b=document.createElement("button");b.type="button";b.className="art art-"+side;b.style.animationDelay=(i*70)+"ms";
+  b.style.left=(side==="back"?18+(n%4)*21:20+(n%3)*27)+"%";b.style.top=(18+Math.floor(n/4)*34)+"%";
+  const im=document.createElement("img");im.src=a.image||"";im.alt=a.title||"Œuvre";
+  const label=document.createElement("span");label.textContent=(a.title||"Sans titre")+(a.year?" — "+a.year:"");
+  b.append(im,label);b.onclick=()=>show(a);fragment.appendChild(b);
+ });
+ box.replaceChildren(fragment);
+ caption.textContent=(r.description||"Explorez cette salle et découvrez ses œuvres.")+((r.artworks||[]).length>3?" ("+(r.artworks.length-3)+" autre(s) œuvre(s) dans cette salle.)":"");
+ if(sound){sound.pause();sound=null}
+ if(soundEnabled&&r.audio){sound=new Audio(r.audio);sound.loop=true;sound.volume=.35;sound.play().catch(()=>{$("soundBtn").textContent="♫ Activer le son"})}
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{caption.style.opacity="1"}));
+ renderRoomList();
+}
+
+// Affiche les informations d'une œuvre dans une fiche accessible.
+function show(a){const d=$("detail");d.replaceChildren();const h=document.createElement("h2");h.textContent=a.title||"Œuvre";const meta=document.createElement("p");meta.textContent=[a.year,a.author,a.category].filter(Boolean).join(" · ");d.append(h,meta);if(a.image){const im=document.createElement("img");im.src=a.image;im.alt=a.title||"Œuvre";d.append(im)}[a.description,a.anecdote].filter(Boolean).forEach(value=>{const p=document.createElement("p");p.textContent=value;d.append(p)});$("modal").classList.add("open")}
+
+// Le navigateur n'autorise généralement le son qu'après une action du visiteur.
+$("enterBtn").onclick=()=>{$("welcome").classList.remove("open");visit(current)};
+$("close").onclick=()=>$("modal").classList.remove("open");
+$("modal").onclick=e=>{if(e.target.id==="modal")e.currentTarget.classList.remove("open")};
+$("roomsBtn").onclick=()=>$("roomMenu").classList.add("open");
+$("closeRooms").onclick=()=>$("roomMenu").classList.remove("open");
+$("soundBtn").onclick=()=>{soundEnabled=!soundEnabled;if(!soundEnabled&&sound){sound.pause();sound=null}$("soundBtn").textContent=soundEnabled?"♫ Son : activé":"♫ Son : désactivé";$("soundBtn").setAttribute("aria-pressed",String(soundEnabled));if(soundEnabled)visit(current)};
+$("fullBtn").onclick=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()};
+// Raccourcis pratiques : Échap ferme les fenêtres, flèches gauche/droite suivent les portes.
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("modal").classList.remove("open");$("roomMenu").classList.remove("open")}if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)&&!$("modal").classList.contains("open")&&!$("roomMenu").classList.contains("open")){const side={ArrowLeft:"west",ArrowRight:"east",ArrowUp:"north",ArrowDown:"south"}[e.key];const b=$("door-"+side);if(!b.disabled){e.preventDefault();b.click()}}});
+visit(current);
+<\/script></body></html>`;
+}
+
+/* Petit créateur ZIP sans bibliothèque externe : les fichiers sont stockés
+   sans compression. C'est compatible avec les outils ZIP habituels. */
+function crc32(bytes) {
+  let crc = -1;
+  for (let i=0; i<bytes.length; i++) {
+    crc ^= bytes[i];
+    for (let j=0; j<8; j++) crc = (crc >>> 1) ^ (-(crc & 1) & 0xEDB88320);
+  }
+  return (crc ^ -1) >>> 0;
+}
+function makeZip(files) {
+  const encoder = new TextEncoder();
+  const localParts = [], centralParts = [];
+  let offset = 0;
+  const u16 = n => [n & 255, (n >>> 8) & 255];
+  const u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  files.forEach(file => {
+    const name = encoder.encode(file.name);
+    const data = typeof file.data === "string" ? encoder.encode(file.data) : file.data;
+    const crc = crc32(data);
+    const local = new Uint8Array([
+      ...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0),
+      ...u16(0), ...u16(0), ...u32(crc), ...u32(data.length), ...u32(data.length),
+      ...u16(name.length), ...u16(0), ...name
+    ]);
+    localParts.push(local, data);
+    const central = new Uint8Array([
+      ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0),
+      ...u16(0), ...u16(0), ...u32(crc), ...u32(data.length), ...u32(data.length),
+      ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0),
+      ...u32(offset), ...name
+    ]);
+    centralParts.push(central);
+    offset += local.length + data.length;
+  });
+  const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+  const end = new Uint8Array([
+    ...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length),
+    ...u16(files.length), ...u32(centralSize), ...u32(offset), ...u16(0)
+  ]);
+  return new Blob([...localParts, ...centralParts, end], {type:"application/zip"});
+}
+
+function exportMuseumZip() {
+  clearTimeout(autosaveTimer);
+  // Copie profonde : les chemins de l'éditeur ne sont pas modifiés pendant l'export.
+  const exported = JSON.parse(JSON.stringify(museum));
+  const files = [];
+  let assetNumber = 0;
+  function packageAsset(data, label) {
+    if (!data || !data.startsWith("data:")) return data || "";
+    const parsed = dataURLToBlobParts(data);
+    if (!parsed) return "";
+    const filename = `assets/${String(++assetNumber).padStart(3,"0")}-${label}.${parsed.ext}`;
+    files.push({name:filename, data:parsed.bytes});
+    return filename;
+  }
+  exported.rooms.forEach((room, roomIndex) => {
+    ["background","wall","wallLeft","wallRight","floor","ceiling","audio"].forEach(field => {
+      room[field] = packageAsset(room[field], `salle-${roomIndex+1}-${field}`);
+    });
+    (room.artworks || []).forEach((art, artIndex) => {
+      art.image = packageAsset(art.image, `salle-${roomIndex+1}-oeuvre-${artIndex+1}`);
+    });
+  });
+  files.push({name:"index.html", data:buildVisitorHTML(exported)});
+  // Le JSON est fourni en plus pour garder une copie lisible et réutilisable.
+  files.push({name:"museum.json", data:JSON.stringify(exported,null,2)});
+  // GitHub Pages ignore ainsi les règles Jekyll et sert le dossier tel quel.
+  files.push({name:".nojekyll", data:""});
+  files.push({name:"README.md", data:
+`# ${String(exported.title || "Musée interactif").replace(/[\r\n#]/g, " ")}
+
+Ce dossier est le site du musée. **Le fichier \`index.html\` est la page d'entrée.**
+
+## Tester le musée
+
+Ouvrez \`index.html\` dans un navigateur récent. Aucune installation ni base de données n'est nécessaire.
+
+## Publier le site
+
+Le site est statique : publiez le contenu de ce dossier en conservant exactement cette structure :
+
+- \`index.html\` : le musée visitable ;
+- \`assets/\` : images et sons utilisés par les salles et les œuvres ;
+- \`museum.json\` : copie des données du musée ;
+- \`.nojekyll\` : configuration utile à GitHub Pages.
+
+### Avec GitHub Pages
+
+1. Créez un dépôt GitHub.
+2. Décompressez cette archive et envoyez **le contenu** du dossier à la racine du dépôt (pas le ZIP lui-même).
+3. Dans **Settings → Pages**, choisissez la branche principale et le dossier \`/ (root)\`.
+4. Enregistrez : GitHub Pages publiera automatiquement le musée.
+
+### Avec un VPS / Nginx
+
+Copiez le contenu du dossier dans le répertoire web du site. Vérifiez que \`index.html\` est à la racine publiée et que le dossier \`assets/\` est au même niveau.
+
+Les portes, les salles, les œuvres et les ambiances sonores sont déjà intégrées. Les visiteurs n'ont pas besoin de l'éditeur pour explorer le musée.
+`});
+  const blob = makeZip(files);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "mon-musee-interactif.zip";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  dirty = false;
+  document.getElementById("saveStatus").textContent = "Musée exporté en ZIP prêt à publier";
+}
+
+/* =========================================================
+   9. MODE VISITEUR — EXPLORATION EN FAUSSE 3D
+   ---------------------------------------------------------
+   La visite est une scène 2D composée de formes CSS en
+   perspective. Les portes permettent de changer de salle.
+   Les œuvres sont cliquables et ouvrent une fiche détaillée.
+   ========================================================= */
+
+let currentVisitRoomId = "room-welcome";
+let visitAudio = null;
+const visitedVisitRooms = new Set();
+
+/* Cache DOM de la galerie : évite les recherches répétées pendant les changements de salle. */
+const DOM = {
+  root: document.getElementById("visitor"),
+  frame: document.querySelector("#visitor .room-frame"),
+  backdrop: document.getElementById("sceneBackdrop"),
+  wall: document.querySelector("#visitor .wall"),
+  wallLeft: document.querySelector("#visitor .wall-left"),
+  wallRight: document.querySelector("#visitor .wall-right"),
+  floor: document.querySelector("#visitor .floor"),
+  ceiling: document.querySelector("#visitor .ceiling"),
+  artworks: document.getElementById("visitorArt"),
+  caption: document.getElementById("visitCaption"),
+  roomName: document.getElementById("visitRoomName")
+};
+
+function renderEditorVisitMinimap() {
+  const grid = document.getElementById("editorMinimapGrid");
+  if (!grid) return;
+  grid.querySelectorAll(".visit-minimap-node").forEach(node => node.remove());
+  const svg = document.getElementById("editorMinimapLinks");
+  if (svg) { svg.setAttribute("viewBox", "0 0 1200 800"); svg.replaceChildren(); }
+  const cols = 12, rows = 8, cell = 100;
+  museum.connections.forEach(link => {
+    const a = getRoom(link.from), b = getRoom(link.to);
+    if (!a || !b || !svg) return;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", (Number(a.x || 0) + .5) * cell);
+    line.setAttribute("y1", (Number(a.y || 0) + .5) * cell);
+    line.setAttribute("x2", (Number(b.x || 0) + .5) * cell);
+    line.setAttribute("y2", (Number(b.y || 0) + .5) * cell);
+    svg.appendChild(line);
+  });
+  museum.rooms.forEach(room => {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.className = "visit-minimap-node" + (room.isStart ? " start" : "") +
+      (room.id === currentVisitRoomId ? " current" : "") +
+      (visitedVisitRooms.has(room.id) ? " visited" : "");
+    const x = Math.max(0, Math.min(cols - 1, Number(room.x) || 0));
+    const y = Math.max(0, Math.min(rows - 1, Number(room.y) || 0));
+    node.style.left = (x / cols * 100 + .35) + "%";
+    node.style.top = (y / rows * 100 + .55) + "%";
+    node.style.width = (100 / cols - .7) + "%";
+    node.style.height = (100 / rows - 1.1) + "%";
+    const label = document.createElement("span");
+    label.textContent = (room.isStart ? "⌂ " : "") + (room.name || "Salle sans nom");
+    node.appendChild(label);
+    node.title = `${room.name || "Salle"} — colonne ${x + 1}, ligne ${y + 1} · Aller à cette salle`;
+    node.setAttribute("aria-label", node.title);
+    node.setAttribute("aria-current", room.id === currentVisitRoomId ? "page" : "false");
+    node.addEventListener("click", () => goToRoom(room.id));
+    grid.appendChild(node);
+  });
+}
+document.getElementById("editorMinimapToggle")?.addEventListener("click", event => {
+  const body = document.getElementById("editorMinimapBody");
+  const collapsed = !body.hidden;
+  body.hidden = collapsed;
+  event.currentTarget.textContent = collapsed ? "+" : "−";
+  event.currentTarget.setAttribute("aria-expanded", String(!collapsed));
+});
+
+function startVisit() {
+  currentVisitRoomId = museum.rooms.find(room => room.isStart)?.id || museum.rooms[0].id;
+  visitedVisitRooms.clear();
+  DOM.root.classList.add("active");
+  renderVisitRoom();
+}
+function stopVisit() {
+  DOM.root.classList.remove("active");
+  if (visitAudio) { visitAudio.pause(); visitAudio = null; }
+}
+
+function connectedDoors(room) {
+  // Renvoie chaque passage avec son côté dans la salle actuelle et sa destination.
+  return museum.connections.filter(link => link.from === room.id || link.to === room.id).map(link => {
+    const isFrom = link.from === room.id;
+    return {
+      side: isFrom ? (link.fromDoor || "east") : (link.toDoor || "west"),
+      destination: getRoom(isFrom ? link.to : link.from),
+      destinationDoor: isFrom ? (link.toDoor || "west") : (link.fromDoor || "east")
+    };
+  }).filter(item => item.destination);
+}
+
+function renderVisitRoom() {
+  const room = getRoom(currentVisitRoomId);
+  if (!room) return;
+  visitedVisitRooms.add(room.id);
+
+  // Fondu de sortie : la nouvelle salle est peinte dans le même volume 3D.
+  const frame = DOM.frame;
+  frame.classList.add("is-changing");
+  DOM.caption.style.opacity = "0";
+  DOM.roomName.textContent = "— " + room.name;
+  renderEditorVisitMinimap();
+  frame.dataset.light = room.light || "normal";
+
+  const backdrop = DOM.backdrop;
+  backdrop.style.backgroundImage = room.background ? `url("${room.background}")` : "";
+  const tint = {normal:"none",warm:"sepia(.25)",cold:"hue-rotate(165deg) saturate(.7)",dark:"brightness(.45)",green:"hue-rotate(45deg) saturate(.8)"};
+  backdrop.style.filter = `brightness(.65) saturate(.8) ${tint[room.light] || ""}`;
+
+  // Chaque pan vertical possède sa propre texture ; les anciens projets gardent le mur commun.
+  [[DOM.wall,room.wall],[DOM.wallLeft,room.wallLeft || room.wall],[DOM.wallRight,room.wallRight || room.wall]].forEach(([surface,url]) => {
+    surface.style.backgroundImage = url ? `linear-gradient(#0003,#0003),url("${url}")` : "";
+    surface.style.backgroundSize = url ? "cover" : "";
+    surface.style.backgroundPosition = "center";
+  });
+  DOM.floor.style.backgroundImage = room.floor ? `linear-gradient(#0004,#0004),url("${room.floor}")` : "";
+  DOM.ceiling.style.backgroundImage = room.ceiling ? `linear-gradient(#0004,#0004),url("${room.ceiling}")` : "";
+
+  const sides = {west:"left",east:"right",north:"top",south:"bottom"};
+  const doors = connectedDoors(room);
+  Object.entries(sides).forEach(([side,position]) => {
+    const button = document.getElementById("door-" + position);
+    const connection = doors.find(item => item.side === side);
+    button.disabled = !connection;
+    button.title = connection ? `Passage vers ${connection.destination.name}` : "Aucune porte reliée ici";
+    button.onclick = connection ? () => goToRoom(connection.destination.id) : null;
+  });
+
+  // Répartition déterministe : gauche, fond, droite. Les autres œuvres restent accessibles via la liste.
+  const artContainer = DOM.artworks;
+  const fragment = document.createDocumentFragment();
+  const wallCounts = {back:0,left:0,right:0};
+  (room.artworks || []).forEach((art,index) => {
+    const side = ["back","left","right"].includes(art.wall) ? art.wall : ["left","back","right"][index%3];
+    const n = wallCounts[side]++;
+    const frameArt = document.createElement("button");
+    frameArt.type = "button";
+    frameArt.className = "art-wall art-" + side;
+    frameArt.style.left = (side === "back" ? 18+(n%4)*21 : 20+(n%3)*27) + "%";
+    frameArt.style.top = (18+Math.floor(n/4)*34) + "%";
+    frameArt.style.animationDelay = `${index * 70}ms`;
+    const img = document.createElement("img");
+    img.src = art.image || "";
+    img.alt = art.title || "Œuvre";
+    const caption = document.createElement("span");
+    caption.className = "art-label";
+    caption.textContent = (art.title || "Œuvre sans titre") + (art.year ? " — " + art.year : "");
+    frameArt.append(img, caption);
+    frameArt.addEventListener("click", () => showArtwork(art));
+    fragment.appendChild(frameArt);
+  });
+  artContainer.replaceChildren(fragment);
+
+  const extra = room.artworks.length > 3 ? ` (${room.artworks.length - 3} autre(s) œuvre(s) dans cette salle.)` : "";
+  DOM.caption.textContent = (room.description || "Explorez cette salle et découvrez ses œuvres.") + extra;
+
+  if (visitAudio) { visitAudio.pause(); visitAudio = null; }
+  if (room.audio) {
+    visitAudio = new Audio(room.audio);
+    visitAudio.loop = true; visitAudio.volume = 0.35;
+    visitAudio.play().catch(() => {});
+  }
+
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    frame.classList.remove("is-changing");
+    DOM.caption.style.opacity = "1";
+  }));
+}
+
+function goToRoom(roomId) {
+  currentVisitRoomId = roomId;
+  renderVisitRoom();
+}
+
+function showArtwork(art) {
+  const content = document.getElementById("artModalContent");
+  content.innerHTML = "";
+  const title = document.createElement("h2"); title.textContent = art.title;
+  const metadata = document.createElement("p");
+  metadata.className = "muted";
+  metadata.textContent = [art.year, art.author, art.category].filter(Boolean).join(" · ");
+  content.append(title, metadata);
+  if (art.image) {
+    const image = document.createElement("img"); image.src = art.image; image.alt = art.title;
+    content.appendChild(image);
+  }
+  const description = document.createElement("p"); description.textContent = art.description;
+  const anecdote = document.createElement("p"); anecdote.textContent = art.anecdote;
+  content.append(description, anecdote);
+  document.getElementById("artModal").classList.add("active");
+}
+
+/* =========================================================
+   10. ÉVÉNEMENTS DE L'INTERFACE
+   ========================================================= */
+
+document.getElementById("addRoomBtn").addEventListener("click", addRoom);
+document.getElementById("deleteRoomBtn").addEventListener("click", deleteSelectedRoom);
+document.getElementById("connectModeBtn").addEventListener("click", toggleConnectMode);
+document.getElementById("saveBtn").addEventListener("click", saveLocally);
+document.getElementById("exportBtn").addEventListener("click", exportMuseumZip);
+document.getElementById("importBtn").addEventListener("click", () => document.getElementById("importFile").click());
+document.getElementById("importFile").addEventListener("change", event => {
+  if (event.target.files[0]) importJSON(event.target.files[0]);
+  event.target.value = "";
+});
+document.getElementById("previewBtn").addEventListener("click", startVisit);
+document.getElementById("exitVisitor").addEventListener("click", stopVisit);
+document.getElementById("addArtBtn").addEventListener("click", addArtwork);
+document.getElementById("saveArtworkBtn").addEventListener("click", saveArtworkEditor);
+document.getElementById("cancelArtworkBtn").addEventListener("click", closeArtworkEditor);
+document.getElementById("deleteArtworkBtn").addEventListener("click", deleteArtwork);
+document.getElementById("artImageFile").addEventListener("change", event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  readOptimizedImage(file, data => {
+    pendingArtworkImage = data;
+    const preview = document.getElementById("artImagePreview");
+    preview.src = data; preview.style.display = "block";
+    markDirty();
+  });
+});
+document.getElementById("closeArtModal").addEventListener("click", () => document.getElementById("artModal").classList.remove("active"));
+document.getElementById("cancelConnection").addEventListener("click", () => {
+  document.getElementById("connectionModal").classList.remove("active");
+  firstConnectionRoom = null; connectMode = false;
+  document.getElementById("connectModeBtn").classList.remove("primary");
+});
+document.getElementById("artModal").addEventListener("click", event => {
+  if (event.target.id === "artModal") event.currentTarget.classList.remove("active");
+});
+document.getElementById("centerMapBtn").addEventListener("click", () => {
+  document.getElementById("mapWrap").scrollTo({left:0, top:0, behavior:"smooth"});
+});
+document.getElementById("zoomInBtn").addEventListener("click", () => { zoom = Math.min(1.5, zoom + .1); renderMap(); });
+document.getElementById("zoomOutBtn").addEventListener("click", () => { zoom = Math.max(.6, zoom - .1); renderMap(); });
+
+/* Champs texte : on enregistre à chaque modification. */
+document.getElementById("roomName").addEventListener("input", e => updateRoomField("name", e.target.value));
+document.getElementById("roomDescription").addEventListener("input", e => updateRoomField("description", e.target.value));
+document.getElementById("roomLight").addEventListener("change", e => updateRoomField("light", e.target.value));
+document.getElementById("roomX").addEventListener("change", e => {
+  const room = selectedRoom(); if (room && moveRoom(room, +e.target.value, room.y)) renderAll();
+});
+document.getElementById("roomY").addEventListener("change", e => {
+  const room = selectedRoom(); if (room && moveRoom(room, room.x, +e.target.value)) renderAll();
+});
+
+/* Nouveau projet : repart d'une salle d'accueil toute neuve. */
+document.getElementById("newProjectBtn").addEventListener("click", () => {
+  if (dirty && !confirm("Des modifications ne sont pas exportées. Créer un nouveau musée quand même ?")) return;
+  museum = {
+    title:"Musée des réussites de l'Humanité", year:"2046",
+    rooms:[{
+      id:"room-welcome", name:"Accueil", x:5, y:3,
+      description:"Bienvenue dans le musée des réussites de l'Humanité.",
+      background:"", wall:"", floor:"", ceiling:"", audio:"", light:"warm", isStart:true, artworks:[]
+    }],
+    connections:[]
+  };
+  selectedRoomId = "room-welcome"; dirty = false;
+  clearTimeout(autosaveTimer);
+  localStorage.removeItem(AUTOSAVE_KEY);
+  renderAll();
+});
+
+/* =========================================================
+   11. RENDU GLOBAL ET DÉMARRAGE
+   ========================================================= */
+
+function renderAll() {
+  renderMap();
+  renderRoomList();
+  renderInspector();
+}
+
+/* Propose de récupérer le dernier brouillon si l'onglet a été fermé. */
+function offerDraftRecovery() {
+  try {
+    const saved = localStorage.getItem(AUTOSAVE_KEY);
+    if (!saved) return;
+    const draft = normalizeMuseumData(JSON.parse(saved));
+    if (!confirm("Un brouillon sauvegardé automatiquement a été trouvé. Le récupérer ?")) return;
+    museum = draft;
+    selectedRoomId = museum.rooms.find(room => room.isStart).id;
+    dirty = false;
+    document.getElementById("saveStatus").textContent = "Brouillon récupéré";
+  } catch (error) {
+    // Un ancien brouillon abîmé ne doit pas empêcher l'ouverture de l'éditeur.
+    console.warn("Brouillon ignoré :", error);
+  }
+}
+
+// Préviens si le créateur ferme l'onglet avec des changements non exportés.
+window.addEventListener("beforeunload", event => {
+  if (!dirty) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
+
+// Au premier chargement, on propose le brouillon puis on ouvre l'accueil.
+offerDraftRecovery();
+renderAll();
+</script>
+</body>
+</html>
