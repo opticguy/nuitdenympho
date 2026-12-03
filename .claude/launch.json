@@ -4,8 +4,30 @@
     {
       "name": "laser-musee",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["lasergame/server.js"],
+      "runtimeArgs": [
+        "lasergame/server.js"
+      ],
       "port": 3000
+    },
+    {
+      "name": "pingu",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "3100",
+        "--directory",
+        "pingu"
+      ],
+      "port": 3100
+    },
+    {
+      "name": "casino",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "casino/server.js"
+      ],
+      "port": 3200
     }
   ]
 }

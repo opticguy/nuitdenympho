@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Musée de la Nuit — avec Pingu</title>
+<link rel="stylesheet" href="pingu.css">
+<style>
+:root{--bg:#fbfbfd;--fill:#f5f5f7;--label:#1d1d1f;--label2:#6e6e73;--accent:#0071e3;--font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Inter,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+html.pingu-on{scroll-behavior:auto}
+body{background:var(--bg);color:var(--label);font-family:var(--font);-webkit-font-smoothing:antialiased;line-height:1.5}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+nav{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:28px;padding:0 max(22px,calc(50% - 490px));height:52px;
+  background:rgba(251,251,253,.8);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid rgba(0,0,0,.08);font-size:13px}
+nav strong{font-size:15px;letter-spacing:-.01em;margin-right:auto}
+nav a{color:var(--label2)}
+main{max-width:980px;margin:0 auto;padding:0 22px}
+.hero{padding:110px 0 80px;text-align:center}
+.eyebrow{font-size:15px;font-weight:600;color:var(--label2)}
+h1{font-size:clamp(44px,7vw,80px);line-height:1.03;letter-spacing:-.04em;font-weight:700;margin:12px auto 18px;max-width:12ch;display:inline-block}
+.lede{font-size:21px;color:var(--label2);max-width:34ch;margin:0 auto 30px;letter-spacing:-.01em}
+.cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 22px;border-radius:999px;border:0;font:500 17px var(--font);cursor:pointer;background:var(--accent);color:#fff}
+.btn.alt{background:var(--fill);color:var(--accent)}
+section{padding:70px 0}
+h2{font-size:40px;letter-spacing:-.03em;line-height:1.1;margin-bottom:14px;display:inline-block}
+.sub{font-size:19px;color:var(--label2);max-width:52ch;margin-bottom:40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px}
+.card{background:#fff;border-radius:22px;padding:18px;box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 4px 18px rgba(0,0,0,.04)}
+figure{border-radius:14px;overflow:hidden;margin-bottom:16px}
+.art{height:190px}
+.a1{background:radial-gradient(circle at 30% 35%,#ffcc00 0 14%,transparent 15%),linear-gradient(180deg,#1e3a8a 0 60%,#0f766e 60%)}
+.a2{background:conic-gradient(from 200deg at 60% 60%,#ff3b30,#ff9500,#ffcc00,#34c759,#0071e3,#af52de,#ff3b30)}
+.a3{background:linear-gradient(90deg,#f5f5f7 0 33%,#1d1d1f 33% 36%,#ff3b30 36% 66%,#1d1d1f 66% 69%,#0071e3 69%)}
+h3{font-size:21px;letter-spacing:-.02em;margin-bottom:6px}
+.card p{color:var(--label2);font-size:15px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
+ul.hours{list-style:none;background:#fff;border-radius:22px;padding:8px 22px;box-shadow:0 0 0 .5px rgba(0,0,0,.06)}
+ul.hours li{display:flex;justify-content:space-between;padding:14px 0;border-bottom:.5px solid rgba(0,0,0,.08);font-size:17px}
+ul.hours li:last-child{border:0}
+ul.hours span{color:var(--label2)}
+blockquote{font-size:28px;line-height:1.25;letter-spacing:-.02em;font-weight:600;max-width:24ch}
+blockquote cite{display:block;font-size:15px;font-weight:400;color:var(--label2);margin-top:12px;font-style:normal}
+hr{border:0;border-top:2px solid rgba(0,0,0,.08);margin:10px 0;width:60%}
+details{background:#fff;border-radius:18px;padding:18px 22px;margin-bottom:12px;box-shadow:0 0 0 .5px rgba(0,0,0,.06)}
+summary{font-size:17px;font-weight:600;cursor:pointer;list-style:none}
+summary::after{content:"+";float:right;color:var(--label2)}
+details[open] summary::after{content:"–"}
+details p{color:var(--label2);margin-top:10px}
+form{background:#fff;border-radius:22px;padding:28px;display:grid;gap:12px;box-shadow:0 0 0 .5px rgba(0,0,0,.06);max-width:520px}
+label{font-size:13px;font-weight:500;color:var(--label2)}
+input,textarea{font:17px var(--font);padding:12px 14px;border-radius:12px;border:0;background:var(--fill);color:var(--label);width:100%}
+footer{margin-top:60px;background:var(--fill);padding:50px 22px 80px;text-align:center;color:var(--label2);font-size:13px}
+footer p{max-width:60ch;margin:0 auto 10px}
+@media (max-width:760px){.split{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav>
+  <strong>Musée de la Nuit</strong>
+  <a href="#collections">Collections</a>
+  <a href="#horaires">Horaires</a>
+  <a href="#faq">Questions</a>
+  <a href="#visite">Réserver</a>
+</nav>
+
+<main>
+  <header class="hero">
+    <div class="eyebrow">Exposition « Pôles » · jusqu'au 31 mars</div>
+    <h1>L'art ne dort jamais.</h1>
+    <p class="lede">Une nuit entière pour traverser les galeries, des glaciers aux aurores boréales.</p>
+    <div class="cta">
+      <button class="btn" type="button">Réserver une visite</button>
+      <button class="btn alt" type="button">Voir le plan</button>
+    </div>
+  </header>
+
+  <section id="collections">
+    <h2>Collections.</h2>
+    <p class="sub">Trois salles, trois climats. Chaque œuvre raconte comment les artistes ont regardé le froid, la lumière polaire et le silence de la banquise.</p>
+    <div class="grid">
+      <article class="card">
+        <figure><div class="art a1" role="img" aria-label="Soleil de minuit"></div></figure>
+        <h3>Soleil de minuit</h3>
+        <p>Une huile vibrante peinte pendant l'été arctique, quand le soleil refuse obstinément de se coucher sur l'horizon.</p>
+      </article>
+      <article class="card">
+        <figure><div class="art a2" role="img" aria-label="Aurore"></div></figure>
+        <h3>Aurore</h3>
+        <p>Installation lumineuse qui reproduit les couleurs changeantes d'une aurore boréale observée depuis la Laponie.</p>
+      </article>
+      <article class="card">
+        <figure><div class="art a3" role="img" aria-label="Banquise"></div></figure>
+        <h3>Banquise n°3</h3>
+        <p>Composition géométrique où chaque bande figure une couche de glace accumulée pendant un siècle d'hivers.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="horaires" class="split">
+    <div>
+      <h2>Horaires.</h2>
+      <p class="sub">Le musée ouvre ses portes à la tombée de la nuit. Les nocturnes du vendredi sont accompagnées de concerts acoustiques dans la grande galerie.</p>
+      <blockquote>« Le froid garde la mémoire de tout ce qu'il touche. »<cite>— Carnet d'expédition, 1911</cite></blockquote>
+    </div>
+    <ul class="hours">
+      <li>Lundi <span>Fermé</span></li>
+      <li>Mardi – Jeudi <span>18 h – minuit</span></li>
+      <li>Vendredi <span>18 h – 2 h</span></li>
+      <li>Samedi <span>17 h – 2 h</span></li>
+      <li>Dimanche <span>17 h – 23 h</span></li>
+    </ul>
+  </section>
+
+  <hr>
+
+  <section id="faq">
+    <h2>Questions.</h2>
+    <p class="sub">Tout ce qu'il faut savoir avant de venir passer la nuit parmi les œuvres glacées.</p>
+    <details><summary>Peut-on venir avec des enfants ?</summary><p>Bien sûr. Un parcours famille propose des énigmes et un carnet de dessin distribué gratuitement à l'entrée.</p></details>
+    <details><summary>Les photos sont-elles autorisées ?</summary><p>Oui, sans flash. Certaines installations lumineuses réagissent même aux téléphones des visiteurs.</p></details>
+    <details><summary>Où se cache la mascotte ?</summary><p>Pingu se promène quelque part dans le musée. Il paraît qu'il adore les poissons cachés dans les cartels.</p></details>
+  </section>
+
+  <hr>
+
+  <section id="visite">
+    <h2>Réserver.</h2>
+    <p class="sub">Les places sont limitées pour préserver le calme des galeries pendant la nuit.</p>
+    <form onsubmit="event.preventDefault(); this.querySelector('button').textContent='Merci !';">
+      <label for="nom">Nom</label>
+      <input id="nom" type="text" placeholder="Ton nom">
+      <label for="msg">Message</label>
+      <textarea id="msg" rows="3" placeholder="Une question pour l'équipe ?"></textarea>
+      <button class="btn" type="submit">Envoyer la demande</button>
+    </form>
+  </section>
+</main>
+
+<footer>
+  <p>Musée de la Nuit · Nuit de l'Info 2026</p>
+  <p>Igloo de Pingu, mascotte de KPS · Retour en <a href="#collections">haut des collections</a></p>
+</footer>
+
+<script src="pingu.js" defer></script>
+</body>
+</html>

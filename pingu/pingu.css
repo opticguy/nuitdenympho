@@ -1,0 +1,67 @@
+/* Pingu au musée — styles du mini-jeu (préfixe pingu- pour ne rien casser sur la page hôte) */
+.pingu-ui{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.pingu-launch{position:fixed;right:20px;bottom:20px;z-index:2147483000;display:flex;align-items:center;gap:10px;padding:8px 18px 8px 8px;border:0;border-radius:999px;cursor:pointer;
+  background:rgba(255,255,255,.78);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  box-shadow:0 0 0 .5px rgba(0,0,0,.1),0 10px 30px rgba(0,0,0,.12);font:600 15px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#1d1d1f;
+  transition:transform .4s cubic-bezier(.2,.9,.25,1.2)}
+.pingu-launch:hover{transform:translateY(-2px)}
+.pingu-launch:active{transform:scale(.96)}
+.pingu-mini{width:38px;height:38px;border-radius:50%;background:#e8f2ff;display:grid;place-items:center}
+.pingu-mini svg{width:26px;height:32px}
+
+.pingu-player{position:absolute;left:0;top:0;width:34px;height:42px;z-index:2147482000;pointer-events:none;transform-origin:50% 100%;will-change:transform}
+.pingu-player svg{width:100%;height:100%;display:block;overflow:visible}
+.pingu-player.air .wing-l{transform:rotate(25deg);transform-origin:12px 38px}
+.pingu-player.air .wing-r{transform:rotate(-25deg);transform-origin:56px 38px}
+.pingu-player.blink{animation:pingu-blink .18s steps(2) infinite}
+@keyframes pingu-blink{50%{opacity:.25}}
+
+.pingu-bubble{position:absolute;left:0;top:0;z-index:2147482500;max-width:260px;padding:10px 14px;border-radius:16px;background:#1d1d1f;color:#fff;font-size:14px;line-height:1.35;
+  pointer-events:none;opacity:0;transition:opacity .25s;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.pingu-bubble.show{opacity:1}
+.pingu-bubble::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:#1d1d1f;transform:translateX(-50%) rotate(45deg);border-radius:2px}
+
+.pingu-hud{position:fixed;bottom:20px;left:20px;z-index:2147483000;padding:14px 16px;border-radius:18px;min-width:230px;color:#1d1d1f;font-size:13px;
+  background:rgba(255,255,255,.78);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 10px 30px rgba(0,0,0,.1)}
+.pingu-hud-row{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:6px;font-weight:500}
+.pingu-hud-row b{font-size:17px;letter-spacing:-.01em}
+.pingu-hearts{color:#ff3b30;font-size:16px;letter-spacing:2px}
+.pingu-hud progress{flex:1;height:6px;appearance:none;-webkit-appearance:none;border:0;border-radius:99px;background:#e8e8ed;overflow:hidden}
+.pingu-hud progress::-webkit-progress-bar{background:#e8e8ed}
+.pingu-hud progress::-webkit-progress-value{background:#0071e3;border-radius:99px;transition:width .4s}
+.pingu-hud progress::-moz-progress-bar{background:#0071e3}
+.pingu-count{font-variant-numeric:tabular-nums;color:#6e6e73}
+.pingu-keys{font-size:11px;color:#86868b;line-height:1.4;max-width:230px}
+
+.pingu-layer{position:absolute;left:0;top:0;width:0;height:0;z-index:2147481000;pointer-events:none}
+.pingu-ball{position:absolute;left:0;top:0;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,113,227,.35),0 2px 6px rgba(0,0,0,.15)}
+.pingu-glitch{position:absolute;left:0;top:0;width:24px;height:20px;border-radius:6px;background:#ff3b30;box-shadow:2px 0 0 rgba(0,113,227,.6),-2px 0 0 rgba(52,199,89,.6);
+  animation:pingu-jitter .5s steps(3) infinite;transition:opacity .3s}
+.pingu-glitch i{position:absolute;top:6px;width:4px;height:4px;background:#fff;border-radius:1px}
+.pingu-glitch i:first-child{left:5px}.pingu-glitch i:last-child{left:14px}
+.pingu-glitch.dead{opacity:0}
+@keyframes pingu-jitter{50%{clip-path:inset(20% 0 0 0)}}
+.pingu-spark{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffcc00;animation:pingu-spark .6s ease-out forwards}
+.pingu-spark.snow{background:#fff;box-shadow:0 0 0 1px rgba(0,113,227,.3)}
+@keyframes pingu-spark{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+
+.pingu-touch{position:fixed;left:0;right:0;bottom:84px;z-index:2147483000;display:none;grid-template-columns:repeat(2,64px) 1fr repeat(3,64px);gap:8px;padding:0 16px}
+.pingu-touch button{height:64px;border:0;border-radius:20px;font-size:22px;background:rgba(255,255,255,.8);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 0 0 .5px rgba(0,0,0,.1);color:#1d1d1f;touch-action:none}
+@media (pointer:coarse){.pingu-touch{display:grid}.pingu-keys{display:none}.pingu-hud{bottom:auto;top:64px}}
+
+/* Ce que le jeu fait aux éléments de la page */
+.pingu-on .pingu-fish{background:linear-gradient(transparent 55%,rgba(255,204,0,.55) 55%);border-radius:2px}
+.pingu-on .pingu-fish::before{content:"🐟";font-size:.8em;margin-right:2px}
+.pingu-fish.got{background:none}
+.pingu-fish.got::before{content:none}
+.pingu-frozen{box-shadow:inset 0 0 0 2px rgba(0,113,227,.35)!important;background-color:rgba(230,242,255,.85)!important;border-radius:6px;transition:background-color .3s}
+.pingu-falling{transition:transform .5s cubic-bezier(.55,0,1,.45),opacity .5s ease-in!important;transform:translate(var(--fall-x,40px),70vh) rotate(25deg)!important;opacity:0!important;pointer-events:none}
+.pingu-gone{visibility:hidden!important}
+.pingu-pressed{animation:pingu-press .35s cubic-bezier(.2,.9,.25,1.4)}
+@keyframes pingu-press{30%{transform:scaleY(.75) translateY(3px)}}
+.pingu-bump{animation:pingu-bump .3s ease-out}
+@keyframes pingu-bump{40%{transform:translateY(-6px)}}
+.pingu-goal{outline:3px solid #34c759;outline-offset:4px;border-radius:12px}
+.pingu-on ul,.pingu-on ol{background-image:repeating-linear-gradient(transparent 0 18px,rgba(0,113,227,.06) 18px 20px)}
+.pingu-on hr{border-color:#a7d3ff!important;box-shadow:0 0 0 2px rgba(167,211,255,.4)}
+@media (prefers-reduced-motion:reduce){.pingu-falling{transition:none!important}.pingu-glitch{animation:none}}

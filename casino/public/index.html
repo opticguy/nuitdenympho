@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Casino du Conservateur — Musée de la Nuit</title>
+<meta name="description" content="Vérité ou bluff ? Misez des jetons fictifs sur les affirmations du Conservateur et apprenez l'histoire de l'art.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%230071e3'/><circle cx='16' cy='16' r='9' fill='none' stroke='white' stroke-width='2' stroke-dasharray='4 3'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav>
+  <a class="logo" href="#" id="logo">Musée de la Nuit</a>
+  <a href="#table">La table</a>
+  <a href="#roue">La roue des parcours</a>
+  <a href="#carnet">Le carnet</a>
+  <span class="wallet" id="wallet" title="Jetons fictifs : aucune valeur réelle"><i class="chip-ico"></i><b id="chips">500</b></span>
+</nav>
+
+<main>
+  <header class="hero">
+    <div class="eyebrow">Nouveau · Casino du Conservateur</div>
+    <h1>Pariez sur l'art.</h1>
+    <p class="lede">Le Conservateur affirme. Vous misez&nbsp;: vérité ou bluff&nbsp;? Chaque manche vous fait découvrir une œuvre, et l'IA adapte la partie à ce que vous savez déjà.</p>
+    <div class="hero-actions">
+      <a class="btn" href="#table">Faites vos jeux</a>
+      <button class="btn alt" id="btnHow" type="button">Comment ça marche</button>
+    </div>
+    <p class="fine">Jetons fictifs, offerts. Aucun argent réel, aucun achat possible.</p>
+  </header>
+
+  <!-- ========== LA TABLE ========== -->
+  <section id="table" class="felt" aria-labelledby="tableTitle">
+    <div class="felt-inner">
+      <div class="felt-head">
+        <h2 id="tableTitle">La table du bluff.</h2>
+        <div class="player">
+          <span class="avatar" id="avatar" aria-hidden="true"></span>
+          <input id="pseudo" maxlength="16" placeholder="Ton pseudo" aria-label="Pseudo" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="table-grid">
+        <!-- La carte de l'œuvre -->
+        <div class="card-wrap">
+          <div class="card" id="card">
+            <div class="card-face front">
+              <div class="art" id="art" role="img"></div>
+              <div class="card-meta">
+                <small id="cardTheme">—</small>
+                <h3 id="cardTitle">—</h3>
+                <p id="cardArtist">—</p>
+              </div>
+            </div>
+            <div class="card-face back">
+              <div class="stamp" id="stamp">VRAI</div>
+              <p id="explain"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Le croupier et les mises -->
+        <div class="dealer">
+          <div class="dealer-line"><span class="dealer-badge">Le Conservateur</span><span class="src" id="src">IA</span></div>
+          <blockquote id="claim" aria-live="polite"><span class="shimmer">Le Conservateur mélange les cartes…</span></blockquote>
+
+          <div class="odds">
+            <div><small>Tes chances estimées</small><b id="prob">—</b></div>
+            <div><small>Cote</small><b id="cote">—</b></div>
+            <div><small>Série</small><b id="streak">0</b></div>
+          </div>
+
+          <div class="bet">
+            <div class="bet-chips" role="group" aria-label="Ajouter des jetons à la mise">
+              <button class="chip c10" data-v="10" type="button">10</button>
+              <button class="chip c25" data-v="25" type="button">25</button>
+              <button class="chip c50" data-v="50" type="button">50</button>
+              <button class="chip c100" data-v="100" type="button">100</button>
+            </div>
+            <div class="bet-line">
+              <span>Mise <b id="bet">0</b></span>
+              <button class="link" id="btnClear" type="button">Effacer</button>
+              <button class="link" id="btnAllIn" type="button">Tapis</button>
+              <span class="gain">Gain possible <b id="gain">0</b></span>
+            </div>
+          </div>
+
+          <div class="choices">
+            <button class="choice true" id="btnTrue" type="button" disabled>C'est vrai</button>
+            <button class="choice bluff" id="btnBluff" type="button" disabled>C'est du bluff</button>
+          </div>
+          <div class="after" id="after" hidden>
+            <p id="verdict"></p>
+            <div class="after-actions">
+              <button class="btn" id="btnNext" type="button">Manche suivante</button>
+              <button class="btn ghost" id="btnDouble" type="button" hidden>Quitte ou double</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== LA ROUE ========== -->
+  <section id="roue" class="section">
+    <div class="split">
+      <div>
+        <h2>La roue des parcours.</h2>
+        <p class="sub">Dépense 50 jetons pour lancer la roue. Elle tire un thème, puis le Conservateur compose une visite sur mesure, à partir de tes erreurs et de tes thèmes les plus fragiles.</p>
+        <button class="btn" id="btnSpin" type="button">Lancer la roue · 50</button>
+        <p class="fine" id="spinHint"></p>
+      </div>
+      <div class="wheel-wrap">
+        <div class="pointer" aria-hidden="true"></div>
+        <canvas id="wheel" width="520" height="520" aria-label="Roue des thèmes"></canvas>
+      </div>
+    </div>
+    <div class="route" id="route" hidden></div>
+  </section>
+
+  <!-- ========== LE CARNET (transparence de l'IA) ========== -->
+  <section id="carnet" class="section">
+    <h2>Le carnet du croupier.</h2>
+    <p class="sub">Ce que l'IA a compris de ta façon de jouer, et comment elle s'en sert. Rien n'est caché.</p>
+    <div class="bento">
+      <div class="tile"><small>Ton niveau (Elo)</small><b id="kElo">1000</b><p id="kEloTxt">Le niveau des questions suit le tien.</p></div>
+      <div class="tile"><small>Taux de bluff du croupier</small><b id="kBluff">50 %</b><p id="kBluffTxt">Il observe si tu crois facilement ce qu'on te dit.</p></div>
+      <div class="tile"><small>Thèmes à renforcer</small><b id="kWeak">—</b><p>Le croupier y pioche plus souvent ses questions.</p></div>
+      <div class="tile"><small>Moteur</small><b id="kEngine">—</b><p id="kEngineTxt"></p></div>
+    </div>
+    <h3>Historique</h3>
+    <ol class="history" id="history"><li class="empty">Aucune manche jouée pour l'instant.</li></ol>
+    <button class="link" id="btnReset" type="button">Réinitialiser ma partie</button>
+  </section>
+</main>
+
+<footer>
+  <p>Casino du Conservateur · Musée de la Nuit · Nuit de l'Info 2026</p>
+  <p>Jeu éducatif. Les jetons n'ont aucune valeur et ne s'achètent pas. <a href="/la-banque">La banque</a></p>
+</footer>
+
+<!-- Aide -->
+<dialog id="how">
+  <h2>Comment ça marche.</h2>
+  <ol>
+    <li><b>Le Conservateur affirme</b> quelque chose sur une œuvre. Parfois c'est vrai, parfois il bluffe.</li>
+    <li><b>Tu mises</b> des jetons fictifs, puis tu choisis : vrai ou bluff. La cote dépend de tes chances estimées : plus la question est difficile pour toi, plus elle rapporte.</li>
+    <li><b>La carte se retourne</b> : tu gagnes ou tu perds ta mise, et tu apprends la vraie histoire de l'œuvre.</li>
+    <li><b>La roue</b> transforme tes jetons en parcours de visite personnalisé.</li>
+  </ol>
+  <p class="fine">Cinq bonnes réponses d'affilée déclenchent le jackpot. Certains secrets se cachent aussi dans la page…</p>
+  <form method="dialog"><button class="btn">C'est parti</button></form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="rain" aria-hidden="true"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

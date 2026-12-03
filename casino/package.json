@@ -1,0 +1,13 @@
+{
+  "name": "casino-du-conservateur",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Le Bluff du Conservateur — mécanique casino + IA pour le Musée de la Nuit",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "zod": "^3.23.8"
+  }
+}
